@@ -5,27 +5,46 @@
  */
 
 import {
+  AuditEntry,
   Cabezal,
+  Calibrador,
+  CalibradorCreateRequest,
+  CalibradorUpdateRequest,
   Cambio,
   Casetera,
   Consumible,
   CreateCambioDTO,
+  CreateEmpaqueDTO,
   CreateReeplaceDTO,
   CreateServiceDTO,
-  CreateVisitDTO,
-  CreateEmpaqueDTO,
+  CreateVisitPayload,
   Empaque,
+  EmpaqueReportOptionsResponse,
   Freno,
+  MarcaCalibrador,
   Movimiento,
   Reemplazo,
+  ReporteSinclair,
+  ReporteSunkist,
   Servicio,
+  SunkistChecklistTemplateResponse,
   Tecnico,
+  TipoReporte,
   Visita,
-  AuditEntry,
 } from '../types/domain';
 import { invalidateSystemAlerts } from '../context/NotificationContext';
 import { readReferenceData, writeReferenceData } from './offline/referenceDataDb';
 import { apiFetch } from '../config/apiConfig';
+
+export class ApiHttpError extends Error {
+  readonly status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiHttpError';
+    this.status = status;
+  }
+}
 
 async function handleResponse<T>(res: Response): Promise<T> {
   if (!res.ok) {
@@ -34,11 +53,13 @@ async function handleResponse<T>(res: Response): Promise<T> {
       const data = await res.json();
       if (data.error && data.error.message) {
         errorMsg = data.error.message;
+      } else if (typeof data.detail === 'string') {
+        errorMsg = data.detail;
       }
     } catch {
       // fallback
     }
-    throw new Error(errorMsg);
+    throw new ApiHttpError(errorMsg, res.status);
   }
   return res.json();
 }
@@ -68,22 +89,32 @@ async function getReferenceData<T extends Empaque[] | Tecnico[]>(
   }
 }
 
+export interface CreateVisitResponse {
+  visita: Visita | null;
+  reporte?: ReporteSinclair | null;
+  reporte_sunkist?: ReporteSunkist | null;
+}
+
 export const visitsApi = {
-  getEnums: async (): Promise<any> => {
+  getEnums: async (): Promise<Record<string, Record<string, string>>> => {
     const res = await apiFetch('/visits/enums');
     return handleResponse(res);
   },
-  createVisit: async (dto: CreateVisitDTO): Promise<{ visita: Visita; reporte: any }> => {
+  getSunkistTemplate: async (): Promise<SunkistChecklistTemplateResponse> => {
+    const res = await apiFetch('/visits/sunkist/template');
+    return handleResponse(res);
+  },
+  createVisit: async (dto: CreateVisitPayload): Promise<CreateVisitResponse> => {
     const res = await apiFetch('/visits', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(dto),
     });
-    const result = await handleResponse<{ visita: Visita; reporte: any }>(res);
+    const result = await handleResponse<CreateVisitResponse>(res);
     invalidateSystemAlerts();
     return result;
   },
-  syncBatch: async (visits: CreateVisitDTO[]): Promise<{ synced: Visita[]; errors: string[] }> => {
+  syncBatch: async (visits: CreateVisitPayload[]): Promise<{ synced: Visita[]; errors: string[] }> => {
     const res = await apiFetch('/visits/sync-batch', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -93,8 +124,9 @@ export const visitsApi = {
     invalidateSystemAlerts();
     return result;
   },
-  getAllVisits: async (): Promise<Visita[]> => {
-    const res = await apiFetch('/visits');
+  getAllVisits: async (tipoReporte?: TipoReporte): Promise<Visita[]> => {
+    const query = tipoReporte ? `?tipo_reporte=${encodeURIComponent(tipoReporte)}` : '';
+    const res = await apiFetch(`/visits${query}`);
     return handleResponse(res);
   },
   getVisitById: async (id: string): Promise<Visita> => {
@@ -102,7 +134,9 @@ export const visitsApi = {
     return handleResponse(res);
   },
   filterByDateRange: async (start: string, end: string): Promise<Visita[]> => {
-    const res = await apiFetch(`/visits/filter/date-range?start=${start}&end=${end}`);
+    const res = await apiFetch(
+      `/visits/filter/date-range?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}`
+    );
     return handleResponse(res);
   },
   exportZip: async (startDate?: string, endDate?: string): Promise<Blob> => {
@@ -135,7 +169,7 @@ export const coreApi = {
     invalidateSystemAlerts();
     return result;
   },
-  updateEmpaque: async (id: string, data: Partial<Empaque>): Promise<Empaque> => {
+  updateEmpaque: async (id: string, data: Partial<CreateEmpaqueDTO>): Promise<Empaque> => {
     const res = await apiFetch(`/core/empaques/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -144,6 +178,38 @@ export const coreApi = {
     const result = await handleResponse<Empaque>(res);
     invalidateSystemAlerts();
     return result;
+  },
+  getEmpaqueReportOptions: async (empaqueId: string): Promise<EmpaqueReportOptionsResponse> => {
+    const res = await apiFetch(`/core/empaques/${empaqueId}/report-options`);
+    return handleResponse(res);
+  },
+  getCalibradores: async (filters?: { empaque_id?: string; marca?: MarcaCalibrador }): Promise<Calibrador[]> => {
+    const params = new URLSearchParams();
+    if (filters?.empaque_id) params.append('empaque_id', filters.empaque_id);
+    if (filters?.marca) params.append('marca', filters.marca);
+    const query = params.toString();
+    const res = await apiFetch(`/core/calibradores${query ? `?${query}` : ''}`);
+    return handleResponse(res);
+  },
+  createCalibrador: async (data: CalibradorCreateRequest): Promise<Calibrador> => {
+    const res = await apiFetch('/core/calibradores', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return handleResponse(res);
+  },
+  updateCalibrador: async (id: string, data: CalibradorUpdateRequest): Promise<Calibrador> => {
+    const res = await apiFetch(`/core/calibradores/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return handleResponse(res);
+  },
+  deleteCalibrador: async (id: string): Promise<{ success: boolean }> => {
+    const res = await apiFetch(`/core/calibradores/${id}`, { method: 'DELETE' });
+    return handleResponse(res);
   },
   deleteEmpaque: async (id: string): Promise<{ success: boolean }> => {
     const res = await apiFetch(`/core/empaques/${id}`, { method: 'DELETE' });

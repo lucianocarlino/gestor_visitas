@@ -28,10 +28,12 @@ target_metadata = None
 from app.db.base import Base
 from app.db.config import get_database_settings
 from app.models import audit
+from app.models import calibrador
 from app.models import consumable
 from app.models import location
 from app.models import machine
 from app.models import operation
+from app.models import sunkist_report
 from app.models import technician
 from app.models import visit
 

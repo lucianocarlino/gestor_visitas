@@ -1,26 +1,43 @@
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, model_validator
 
 from app.schemas.domain import (
     AuditAction,
     AuditCategory,
     AuditEntry,
+    Banco,
     Cabezal,
     Casetera,
+    CreateEmpaqueDTO,
+    CreateVisitDTO,
     Freno,
     InitialCabezalInput,
     InitialCaseteraInput,
     MachineType,
-    CreateEmpaqueDTO,
-    CreateVisitDTO,
     Reemplazo,
     ReporteSinclair,
     RolType,
     Status,
     StatusTecnico,
     UserSession,
-    Visita, Banco,
+    Vehiculo,
+    Visita,
+    append_remote_assistance_note,
+)
+from app.schemas.sunkist import (
+    SUNKIST_EMPRESA_TEMPLATE,
+    SUNKIST_PROPIA_TEMPLATE,
+    Calibrador,
+    CalibradorInput,
+    ItemsClienteSunkist,
+    ItemsSunkist,
+    MarcaCalibrador,
+    ModoCalibradorSunkist,
+    MuestreoFrutaSunkistInput,
+    ReporteSunkist,
+    SunkistChecklistTemplateItem,
+    TipoReporte,
 )
 
 
@@ -28,8 +45,89 @@ class DeleteResponse(BaseModel):
     success: bool
 
 
+def _find_incomplete_checklist_items(
+    template: tuple[SunkistChecklistTemplateItem, ...],
+    model: BaseModel,
+) -> list[str]:
+    missing: list[str] = []
+    for tpl in template:
+        is_ok = bool(getattr(model, tpl.campo_ok, False))
+        obs = str(getattr(model, tpl.campo, "") or "").strip()
+        if not is_ok and not obs:
+            missing.append(tpl.nombre)
+    return missing
+
+
+class CreateSunkistVisitDTO(BaseModel):
+    tipo_reporte: Literal[TipoReporte.SUNKIST]
+    id: str | None = None
+    fecha: str | None = None
+    vehiculo: Vehiculo
+    empaque_id: str = Field(min_length=1)
+    tecnico_ids: list[str] = Field(min_length=1)
+    solicitado_por: str = Field(min_length=1)
+    motivo: str = Field(min_length=1)
+    calibrador_id: str = Field(min_length=1)
+    numero: str | None = None
+    psr: str = "TUC"
+    hora_llamada: str = Field(min_length=1)
+    hora_inicio: str = Field(min_length=1)
+    hora_fin: str = Field(min_length=1)
+    fuera_de_hora: bool = False
+    asistencia_remota: bool = False
+    tiempo_servicio: float = Field(ge=0)
+    tiempo_viaje: float = Field(ge=0)
+    ubicacion_maquina: str | None = None
+    tipo_maquina: str | None = None
+    L: float | None = Field(default=None, ge=0)
+    D: float | None = Field(default=None, ge=0)
+    w_o_p: ModoCalibradorSunkist | None = None
+    llamo: str | None = None
+    operador: str = Field(min_length=1)
+    motivo_visita: str | None = None
+    trabajo_realizado: str = Field(min_length=1)
+    repuestos_provistos: str = ""
+    items_cliente: ItemsClienteSunkist
+    items_sunkist: ItemsSunkist
+    muestreos: list[MuestreoFrutaSunkistInput] = Field(default_factory=list)
+    firma_cliente: str = Field(min_length=1)
+    nombre_cliente: str = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_required_sunkist_fields(self) -> "CreateSunkistVisitDTO":
+        required_texts = {
+            "solicitado_por": self.solicitado_por,
+            "motivo": self.motivo,
+            "operador": self.operador,
+            "trabajo_realizado": self.trabajo_realizado,
+            "nombre_cliente": self.nombre_cliente,
+            "firma_cliente": self.firma_cliente,
+        }
+        blank_fields = [k for k, v in required_texts.items() if not v.strip()]
+        if blank_fields:
+            raise ValueError(
+                f"Campos obligatorios vacios en reporte Sunkist: {', '.join(blank_fields)}"
+            )
+
+        incomplete = [
+            *_find_incomplete_checklist_items(SUNKIST_EMPRESA_TEMPLATE, self.items_cliente),
+            *_find_incomplete_checklist_items(SUNKIST_PROPIA_TEMPLATE, self.items_sunkist),
+        ]
+        if incomplete:
+            raise ValueError(
+                f"Items de inspeccion sin marcar OK ni texto pendiente: {', '.join(incomplete)}"
+            )
+        self.trabajo_realizado = append_remote_assistance_note(
+            self.trabajo_realizado, self.asistencia_remota
+        )
+        return self
+
+
+CreateVisitPayload = CreateSunkistVisitDTO | CreateVisitDTO
+
+
 class SyncBatchRequest(BaseModel):
-    visits: list[CreateVisitDTO]
+    visits: list[CreateVisitPayload]
 
 
 class SyncBatchResponse(BaseModel):
@@ -40,10 +138,11 @@ class SyncBatchResponse(BaseModel):
 class CreateVisitResponse(BaseModel):
     visita: Visita | None = None
     reporte: ReporteSinclair | None = None
+    reporte_sunkist: ReporteSunkist | None = None
 
     @classmethod
     def empty(cls) -> "CreateVisitResponse":
-        return cls(visita=None, reporte=None)
+        return cls(visita=None, reporte=None, reporte_sunkist=None)
 
 
 class ExportZipRequest(BaseModel):
@@ -86,7 +185,18 @@ class EmpaqueUpdateRequest(BaseModel):
     servicio: bool | None = None
     distancia: float | None = None
     bancos: list[Banco] | None = None
+    calibradores: list[CalibradorInput] | None = None
     ultima_visita: str | None = None
+
+
+class EmpaqueReportOptionsResponse(BaseModel):
+    empaque_id: str
+    empaque_nombre: str
+    tiene_sinclair: bool
+    tipos_reporte_disponibles: list[TipoReporte]
+    marcas_calibradores_disponibles: list[MarcaCalibrador]
+    bancos: list[Banco]
+    calibradores_por_marca: dict[str, list[Calibrador]]
 
 
 class CabezalCreateRequest(BaseModel):

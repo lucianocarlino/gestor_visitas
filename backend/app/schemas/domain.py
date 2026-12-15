@@ -1,8 +1,10 @@
-import datetime
+from datetime import datetime
 from enum import Enum
 from typing import Literal
 
-from pydantic import BaseModel, JsonValue, field_validator, model_validator
+from pydantic import BaseModel, Field, JsonValue, field_validator, model_validator
+
+from app.schemas.sunkist import Calibrador, CalibradorInput, ReporteSunkist, TipoReporte
 
 
 class Status(str, Enum):
@@ -245,6 +247,7 @@ class CreateEmpaqueDTO(BaseModel):
     bancos: list[Banco]
     cabezales: list[InitialCabezalInput] | None = None
     caseteras: list[InitialCaseteraInput] | None = None
+    calibradores: list[CalibradorInput] | None = None
 
 class Empaque(BaseModel):
     id: str
@@ -255,6 +258,7 @@ class Empaque(BaseModel):
     servicio: bool
     distancia: float
     bancos: list[Banco]
+    calibradores: list[Calibrador] = Field(default_factory=list)
     ultima_visita: str | None = None
 
 
@@ -429,11 +433,25 @@ class Visita(BaseModel):
     vehiculo: Vehiculo
     tecnicos: list[Tecnico]
     empaque: Empaque
-    reporte: ReporteSinclair
+    tipo_reporte: TipoReporte = TipoReporte.SINCLAIR
+    reporte: ReporteSinclair | None = None
+    reporte_sunkist: ReporteSunkist | None = None
     estado_sincronizacion: SyncStatus
 
 
+def append_remote_assistance_note(text: str, is_remote: bool) -> str:
+    """Append 'Asistencia remota.' once at the end of comments/work details."""
+    if not is_remote:
+        return text
+    cleaned = text.strip()
+    if "asistencia remota" in cleaned.lower():
+        return cleaned
+    return f"{cleaned}\nAsistencia remota." if cleaned else "Asistencia remota."
+
+
 class CreateVisitDTO(BaseModel):
+    tipo_reporte: Literal[TipoReporte.SINCLAIR] = TipoReporte.SINCLAIR
+    fecha: str | None = None
     vehiculo: Vehiculo
     empaque_id: str
     tecnico_ids: list[str]
@@ -445,6 +463,7 @@ class CreateVisitDTO(BaseModel):
     hora_inicio: str
     hora_fin: str
     fuera_de_hora: bool
+    asistencia_remota: bool = False
     comentarios: str
     estructura: list[ItemEstructura]
     hora_llamada: str
@@ -459,6 +478,13 @@ class CreateVisitDTO(BaseModel):
     @classmethod
     def validate_codigo_motivo(cls, value: object) -> list[CodigoMotivo]:
         return _normalize_codigo_motivo_list(value)
+
+    @model_validator(mode="after")
+    def apply_remote_assistance_comment(self) -> "CreateVisitDTO":
+        self.comentarios = append_remote_assistance_note(
+            self.comentarios, self.asistencia_remota
+        )
+        return self
 
 
 class CreateReeplaceDTO(BaseModel):

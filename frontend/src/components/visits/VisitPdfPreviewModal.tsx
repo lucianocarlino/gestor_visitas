@@ -17,8 +17,9 @@ import {
   RotateCcw,
   Loader2,
 } from 'lucide-react';
-import { CreateVisitDTO } from '../../types/domain';
+import { CreateVisitPayload, isSunkistVisitDTO } from '../../types/domain';
 import { generateVisitPDF } from '../../utils/pdfGenerator';
+import { generateSunkistPDF } from '../../utils/sunkistPdfGenerator';
 import jsPDF from 'jspdf';
 import { subscribeToConnectivity } from '../../platform/connectivity';
 import { isNativeApp } from '../../platform/nativePlatform';
@@ -28,7 +29,7 @@ interface VisitPdfPreviewModalProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm: () => Promise<void> | void;
-  visitData: CreateVisitDTO | null;
+  visitData: CreateVisitPayload | null;
   empaqueName?: string;
   empaqueUbicacion?: string;
   tecnicosNames?: string[];
@@ -73,13 +74,15 @@ export const VisitPdfPreviewModal: React.FC<VisitPdfPreviewModalProps> = ({
 
     try {
       setIsGeneratingPdf(true);
-      const doc = generateVisitPDF(
-        visitData,
-        visitData.numero,
-        tecnicosNames,
-        empaqueName,
-        empaqueUbicacion
-      );
+      const doc = isSunkistVisitDTO(visitData)
+        ? generateSunkistPDF(visitData, empaqueName || '', tecnicosNames || [])
+        : generateVisitPDF(
+            visitData,
+            visitData.numero,
+            tecnicosNames,
+            empaqueName,
+            empaqueUbicacion
+          );
       setPdfDoc(doc);
       const blob = doc.output('blob');
       const objectUrl = URL.createObjectURL(blob);
@@ -106,7 +109,8 @@ export const VisitPdfPreviewModal: React.FC<VisitPdfPreviewModalProps> = ({
       .slice(0, 20);
     const dateStr = new Date().toISOString().split('T')[0];
     const numPart = visitData.numero ? `${visitData.numero}_` : '';
-    return `Reporte_Sinclair_${numPart}${empaqueClean}_${dateStr}.pdf`;
+    const prefix = isSunkistVisitDTO(visitData) ? 'Reporte_Sunkist_' : 'Reporte_Sinclair_';
+    return `${prefix}${numPart}${empaqueClean}_${dateStr}.pdf`;
   };
 
   /** Android: the WebView cannot display/print PDFs, so the file is handed to an external app. */
@@ -168,7 +172,7 @@ export const VisitPdfPreviewModal: React.FC<VisitPdfPreviewModalProps> = ({
                 </span>
                 {visitData.numero && (
                   <span className="px-2.5 py-0.5 bg-blue-100 text-blue-800 rounded-md font-mono text-xs font-bold">
-                    FSR #{visitData.numero}
+                    {isSunkistVisitDTO(visitData) ? `#${visitData.numero}` : `FSR #${visitData.numero}`}
                   </span>
                 )}
               </div>

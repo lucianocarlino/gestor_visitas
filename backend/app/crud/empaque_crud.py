@@ -86,6 +86,14 @@ class EmpaqueRepository:
             print("Error al eliminar un empaque:", e)
             return False
 
+    def get_model_by_id(self, empaque_id: str) -> EmpaqueModel | None:
+        try:
+            return self.db.query(EmpaqueModel).filter(EmpaqueModel.id == empaque_id).first()
+        except Exception as e:
+            self.db.rollback()
+            print("Error al obtener modelo de empaque por ID:", e)
+            return None
+
     def get_empaque_by_id(self, empaque_id: str) -> Empaque | None:
         try:
             empaque = self.db.query(EmpaqueModel).filter(EmpaqueModel.id == empaque_id).first()

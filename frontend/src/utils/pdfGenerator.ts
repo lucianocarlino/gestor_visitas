@@ -17,6 +17,7 @@ import {
   CreateVisitDTO,
   Visita,
 } from '../types/domain';
+import { downloadSunkistPDF } from './sunkistPdfGenerator';
 
 interface CodeOption<T> {
   label: string;
@@ -904,29 +905,30 @@ export function generateVisitPDF(
 }
 
 function mapVisitaToCreateVisitDTO(visita: Visita): CreateVisitDTO {
+  const reporte = visita.reporte!;
   return {
     vehiculo: visita.vehiculo,
     empaque_id: visita.empaque?.id || '',
     tecnico_ids: visita.tecnicos.map((t) => t.id),
-    codigo_motivo: Array.isArray(visita.reporte.codigo_motivo)
-      ? visita.reporte.codigo_motivo
-      : [visita.reporte.codigo_motivo],
-    codigo_origen: [visita.reporte.codigo_origen],
-    codigo_tipo_servicio: visita.reporte.codigo_tipo_servicio,
+    codigo_motivo: Array.isArray(reporte.codigo_motivo)
+      ? reporte.codigo_motivo
+      : [reporte.codigo_motivo],
+    codigo_origen: [reporte.codigo_origen],
+    codigo_tipo_servicio: reporte.codigo_tipo_servicio,
     solicitado_por: visita.solicitado_por,
     motivo: visita.motivo,
-    hora_inicio: visita.reporte.hora_inicio,
-    hora_fin: visita.reporte.hora_fin,
-    fuera_de_hora: visita.reporte.fuera_de_hora,
-    comentarios: visita.reporte.comentarios,
-    estructura: visita.reporte.estructura,
-    hora_llamada: visita.reporte.hora_llamada,
-    nombre_cliente: visita.reporte.nombre_cliente,
-    firma_cliente: visita.reporte.firma_cliente,
-    produccion_etiquetada: visita.reporte.produccion_etiquetada,
-    condicion_fruta: visita.reporte.condicion_fruta,
+    hora_inicio: reporte.hora_inicio,
+    hora_fin: reporte.hora_fin,
+    fuera_de_hora: reporte.fuera_de_hora,
+    comentarios: reporte.comentarios,
+    estructura: reporte.estructura,
+    hora_llamada: reporte.hora_llamada,
+    nombre_cliente: reporte.nombre_cliente,
+    firma_cliente: reporte.firma_cliente,
+    produccion_etiquetada: reporte.produccion_etiquetada,
+    condicion_fruta: reporte.condicion_fruta,
     id: visita.id,
-    numero: visita.reporte.numero,
+    numero: reporte.numero,
     fecha: visita.fecha,
   };
 }
@@ -935,13 +937,15 @@ function mapVisitaToCreateVisitDTO(visita: Visita): CreateVisitDTO {
  * Downloads a single visit report as a PDF file
  */
 export function downloadVisitPDF(visita: Visita, logoImagePath?: string): void {
+  if (visita.tipo_reporte === 'sunkist' || (!visita.reporte && visita.reporte_sunkist)) {
+    downloadSunkistPDF(visita);
+    return;
+  }
+  if (!visita.reporte) return;
   const tecNames = visita.tecnicos.map((t) => t.nombre);
   const empName = visita.empaque?.nombre || '';
   const empUbicacion = visita.empaque?.ubicacion || '';
   const doc = generateVisitPDF(mapVisitaToCreateVisitDTO(visita), visita.reporte.numero, tecNames, empName, empUbicacion, logoImagePath);
-  const cleanEmpaque = (visita.empaque?.nombre || 'Empaque')
-    .replace(/[^a-zA-Z0-9_-]/g, '_')
-    .slice(0, 20);
   const fileName = `Reporte_Sinclair_${visita.reporte.numero}.pdf`;
   if (isNativeApp()) {
     exportFileNativeSafely(doc.output('blob'), fileName, { persist: true });
@@ -958,23 +962,25 @@ export async function downloadVisitsAsZip(
   onProgress?: (current: number, total: number) => void,
   logoImagePath?: string
 ): Promise<void> {
+  const sinclairVisitas = visitas.filter((v) => Boolean(v.reporte));
   const zip = new JSZip();
   const folder = zip.folder('Reportes_Sinclair_PDF');
 
-  const total = visitas.length;
+  const total = sinclairVisitas.length;
 
   for (let i = 0; i < total; i++) {
-    const visita = visitas[i];
+    const visita = sinclairVisitas[i];
+    const reporte = visita.reporte!;
     const tecNames = visita.tecnicos.map((t) => t.nombre);
     const empName = visita.empaque?.nombre || '';
     const empUbicacion = visita.empaque?.ubicacion || '';
-    const doc = generateVisitPDF(mapVisitaToCreateVisitDTO(visita), visita.reporte.numero, tecNames, empName, empUbicacion, logoImagePath);
+    const doc = generateVisitPDF(mapVisitaToCreateVisitDTO(visita), reporte.numero, tecNames, empName, empUbicacion, logoImagePath);
     const pdfArrayBuffer = doc.output('arraybuffer');
 
     const cleanEmpaque = (visita.empaque?.nombre || 'Planta')
       .replace(/[^a-zA-Z0-9_-]/g, '_')
       .slice(0, 20);
-    const fileName = `Reporte_${visita.reporte.numero}_${cleanEmpaque}_${visita.fecha}.pdf`;
+    const fileName = `Reporte_${reporte.numero}_${cleanEmpaque}_${visita.fecha}.pdf`;
 
     if (folder) {
       folder.file(fileName, pdfArrayBuffer);
@@ -993,9 +999,10 @@ export async function downloadVisitsAsZip(
   summaryContent += `Total de reportes incluidos: ${total}\n\n`;
   summaryContent += `NUMERO,FECHA,EMPAQUE,TECNICOS,HORARIO,ESTADO\n`;
 
-  visitas.forEach((v) => {
+  sinclairVisitas.forEach((v) => {
+    const reporte = v.reporte!;
     const tecStr = v.tecnicos.map((t) => t.nombre).join(' & ');
-    summaryContent += `${v.reporte.numero},"${v.fecha}","${v.empaque?.nombre || 'Planta'}","${tecStr}","${formatTo24HourTime(v.reporte.hora_inicio)}-${formatTo24HourTime(v.reporte.hora_fin)}","${v.estado_sincronizacion}"\n`;
+    summaryContent += `${reporte.numero},"${v.fecha}","${v.empaque?.nombre || 'Planta'}","${tecStr}","${formatTo24HourTime(reporte.hora_inicio)}-${formatTo24HourTime(reporte.hora_fin)}","${v.estado_sincronizacion}"\n`;
   });
 
   zip.file('indice_reportes.csv', summaryContent);

@@ -191,6 +191,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const operationalCabezales = cabezales.filter(
     (c) => c.estado === Status.USING || c.estado === Status.READY,
   ).length;
+  const operarionalCaseteras = caseteras.filter(
+    (c) => c.estado === Status.USING || c.estado === Status.READY,
+  ).length;
   const pendingCabezales = cabezales.filter(
     (c) => c.estado === Status.PENDING,
   ).length;
@@ -210,7 +213,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         (hSum, item) => hSum + (item.tiempo_servicio || 0),
         0,
       );
-      return sum + (estHours || 0);
+      const sunkistHours = v.reporte_sunkist?.tiempo_servicio || 0;
+      return sum + (estHours || 0) + sunkistHours;
     }, 0);
 
     const sortedDates = tecVisits
@@ -300,7 +304,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="text-xs text-emerald-600 mt-1 font-semibold flex items-center gap-1">
             <CheckCircle2 className="w-3.5 h-3.5" />
             {cabezales.length > 0
-              ? `${Math.round((operationalCabezales / cabezales.length) * 100)}% en uso`
+              ? `${Math.round((operationalCabezales / cabezales.length) * 100)}%`
               : "Sin datos"}
           </div>
         </div>
@@ -326,16 +330,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs">
           <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-xs font-bold uppercase tracking-wider">
-              Técnicos Activos
+              Caseteras en uso
             </span>
-            <Users className="w-4 h-4 text-indigo-600" />
+            <Layers className="w-4 h-4 text-indigo-600" />
           </div>
           <div className="text-2xl font-black text-slate-900">
-            {tecnicos.length}
+            {operarionalCaseteras}{" "}
+            <span className="text-sm font-normal text-slate-400">
+              / {caseteras.length}
+            </span>
           </div>
-          <div className="text-xs text-slate-500 mt-1 font-medium">
-            {tecnicos.length > 0
-              ? `${tecnicos.filter((t) => t.estado === StatusTecnico.DISPONIBLE).length} disponibles`
+          <div className="text-xs text-emerald-600 mt-1 font-semibold flex items-center gap-1">
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            {caseteras.length > 0
+              ? `${Math.round((operarionalCaseteras / caseteras.length) * 100)}%`
               : "Sin datos"}
           </div>
         </div>
@@ -348,7 +356,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="flex items-center justify-between pb-3 border-b border-slate-100">
             <h2 className="font-bold text-slate-900 flex items-center gap-2 text-sm">
               <Clock className="w-4 h-4 text-blue-600" />
-              Últimas Visitas Registradas
+              Últimos reportes
             </h2>
             <button
               onClick={() => onNavigate("visits")}
@@ -379,7 +387,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           {visit.empaque.nombre}
                         </span>
                         <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-semibold">
-                          Reporte #{visit.reporte.numero}
+                          Reporte #{visit.reporte?.numero || visit.reporte_sunkist?.numero || '-'}
                         </span>
                       </div>
                       <div className="text-slate-500 flex items-center gap-3">

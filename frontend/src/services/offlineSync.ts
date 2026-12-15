@@ -3,7 +3,7 @@
  * Adheres strictly to RF21, RF22, RF23 and RNF05 specifications
  */
 
-import { CreateVisitDTO } from '../types/domain';
+import { CreateVisitPayload } from '../types/domain';
 import { visitsApi } from './apiClient';
 import { subscribeToConnectivity } from '../platform/connectivity';
 
@@ -11,7 +11,7 @@ const STORAGE_KEY = 'sinclair_pending_offline_visits_v1';
 
 export interface PendingVisitItem {
   id: string;
-  dto: CreateVisitDTO;
+  dto: CreateVisitPayload;
   timestamp: string;
   retries: number;
 }
@@ -44,7 +44,7 @@ export class OfflineSyncManager {
     }
   }
 
-  public saveOfflineVisit(dto: CreateVisitDTO): PendingVisitItem {
+  public saveOfflineVisit(dto: CreateVisitPayload): PendingVisitItem {
     const pendingList = this.getPendingVisits();
     const item: PendingVisitItem = {
       id: dto.id || `OFFLINE-${Date.now()}-${Math.floor(Math.random() * 1000)}`,

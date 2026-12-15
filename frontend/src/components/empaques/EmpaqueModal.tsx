@@ -23,10 +23,13 @@ import {
 } from "lucide-react";
 import {
   Banco,
+  CalibradorInput,
   CreateEmpaqueDTO,
   Empaque,
   InitialCabezalInput,
   InitialCaseteraInput,
+  MarcaCalibrador,
+  ModoCalibradorSunkist,
   Status,
 } from "../../types/domain";
 import { coreApi } from "../../services/apiClient";
@@ -55,6 +58,7 @@ export const EmpaqueModal: React.FC<EmpaqueModalProps> = ({
   const [distancia, setDistancia] = useState<number>(20);
   const [servicio, setServicio] = useState<boolean>(true);
   const [bancos, setBancos] = useState<Banco[]>([]);
+  const [calibradores, setCalibradores] = useState<CalibradorInput[]>([]);
 
   // Initial Equipment fields (Cabezales with Freno & Caseteras)
   const [cabezales, setCabezales] = useState<InitialCabezalInput[]>([]);
@@ -76,7 +80,17 @@ export const EmpaqueModal: React.FC<EmpaqueModalProps> = ({
         setBancos(
           empaque.bancos && empaque.bancos.length > 0
             ? JSON.parse(JSON.stringify(empaque.bancos))
-            : [{ id: "BNC-01", fecha_instalacion: "2024-01-01", lineas: 4 }],
+            : [],
+        );
+        setCalibradores(
+          empaque.calibradores && empaque.calibradores.length > 0
+            ? (JSON.parse(JSON.stringify(empaque.calibradores)) as CalibradorInput[]).map(
+                (cal) =>
+                  cal.marca === "Sunkist" && cal.L == null
+                    ? { ...cal, L: cal.lineas }
+                    : cal,
+              )
+            : [],
         );
         setCabezales([]);
         setCaseteras([]);
@@ -94,6 +108,7 @@ export const EmpaqueModal: React.FC<EmpaqueModalProps> = ({
             lineas: 4,
           },
         ]);
+        setCalibradores([]);
         // Default initial setup
         setCabezales([
           {
@@ -141,6 +156,59 @@ export const EmpaqueModal: React.FC<EmpaqueModalProps> = ({
     setBancos((prev) => {
       const copy = [...prev];
       copy[idx] = { ...copy[idx], [field]: val };
+      return copy;
+    });
+  };
+
+  // --- Calibradores handlers ---
+  const handleAddCalibrador = () => {
+    setCalibradores((prev) => [
+      ...prev,
+      {
+        marca: "Sunkist",
+        ubicacion: `Nave ${prev.length + 1}`,
+        fecha_instalacion: new Date().toISOString().split("T")[0],
+        lineas: 6,
+        tipo_maquina: "",
+        L: 6,
+        D: null,
+        w_o_p: "W",
+      },
+    ]);
+  };
+
+  const handleRemoveCalibrador = (idx: number) => {
+    setCalibradores((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleCalibradorChange = (
+    idx: number,
+    field: keyof CalibradorInput,
+    val: string | number | null,
+  ) => {
+    setCalibradores((prev) => {
+      const copy = [...prev];
+      const next: CalibradorInput = { ...copy[idx], [field]: val };
+      if (field === "marca") {
+        if (val !== "Sunkist") {
+          next.lineas =
+            next.L && next.L >= 1 ? Math.round(next.L) : next.lineas || 6;
+          next.tipo_maquina = null;
+          next.L = null;
+          next.D = null;
+          next.w_o_p = null;
+        } else {
+          next.L = next.L ?? (next.lineas || 6);
+          next.lineas = next.L >= 1 ? Math.round(next.L) : 6;
+          if (!next.w_o_p) {
+            next.w_o_p = "W";
+          }
+        }
+      } else if (field === "L" && next.marca === "Sunkist") {
+        next.lineas =
+          val != null && Number(val) >= 1 ? Math.round(Number(val)) : 0;
+      }
+      copy[idx] = next;
       return copy;
     });
   };
@@ -301,6 +369,26 @@ export const EmpaqueModal: React.FC<EmpaqueModalProps> = ({
       return;
     }
 
+    const invalidSunkist = calibradores.find(
+      (c) => c.marca === "Sunkist" && (c.L == null || Number(c.L) < 1),
+    );
+    if (invalidSunkist) {
+      setErrorMsg(
+        "Para calibradores Sunkist, L (Lines) es obligatorio y debe ser al menos 1.",
+      );
+      return;
+    }
+
+    const normalizedCalibradores = calibradores.map((cal) =>
+      cal.marca === "Sunkist"
+        ? {
+            ...cal,
+            L: Number(cal.L),
+            lineas: Math.round(Number(cal.L)),
+          }
+        : cal,
+    );
+
     setIsSubmitting(true);
     try {
       if (empaque) {
@@ -312,6 +400,7 @@ export const EmpaqueModal: React.FC<EmpaqueModalProps> = ({
           distancia,
           servicio,
           bancos,
+          calibradores: normalizedCalibradores,
         });
       } else {
         const dto: CreateEmpaqueDTO = {
@@ -322,6 +411,7 @@ export const EmpaqueModal: React.FC<EmpaqueModalProps> = ({
           distancia,
           servicio,
           bancos,
+          calibradores: normalizedCalibradores,
           cabezales: cabezales.filter((c) => c.id.trim().length > 0),
           caseteras: caseteras.filter(
             (c) => c.id !== undefined && !isNaN(Number(c.id)),
@@ -523,7 +613,7 @@ export const EmpaqueModal: React.FC<EmpaqueModalProps> = ({
                     }
                     className="w-32 p-1.5 bg-white border border-slate-300 rounded-lg text-slate-900 text-xs font-mono"
                   />
-                  {bancos.length > 1 && (
+                  {(bancos.length > 1 || calibradores.length > 0) && (
                     <button
                       type="button"
                       onClick={() => handleRemoveBanco(idx)}
@@ -536,6 +626,240 @@ export const EmpaqueModal: React.FC<EmpaqueModalProps> = ({
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* 2B. CALIBRADORES (Sunkist / Tomra / Reemoon) */}
+          <div className="pt-2 border-t border-slate-100">
+            <div className="flex items-center justify-between mb-2">
+              <div className="flex items-center gap-1.5 font-bold text-slate-800">
+                <Cpu className="w-4 h-4 text-blue-600" />
+                Calibradores ({calibradores.length})
+              </div>
+              <button
+                type="button"
+                id="btn-add-calibrador"
+                onClick={handleAddCalibrador}
+                className="px-2.5 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold rounded-lg text-[11px] flex items-center gap-1 transition"
+              >
+                <Plus className="w-3.5 h-3.5" /> Agregar Calibrador
+              </button>
+            </div>
+
+            {calibradores.length === 0 ? (
+              <div className="p-3 text-center text-[11px] text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-300">
+                Sin calibradores registrados en este empaque.
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-52 overflow-y-auto p-1.5 bg-slate-50 rounded-xl border border-slate-200">
+                {calibradores.map((cal, idx) => (
+                  <div
+                    key={cal.id || `cal-${idx}`}
+                    className="p-2.5 bg-white rounded-lg border border-slate-200 space-y-2"
+                  >
+                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
+                      <div className="sm:col-span-3">
+                        <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">
+                          Marca
+                        </label>
+                        <select
+                          value={cal.marca}
+                          onChange={(e) =>
+                            handleCalibradorChange(
+                              idx,
+                              "marca",
+                              e.target.value as MarcaCalibrador,
+                            )
+                          }
+                          className="w-full p-1.5 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 text-xs font-bold"
+                        >
+                          <option value="Sunkist">Sunkist</option>
+                          <option value="Tomra">Tomra</option>
+                          <option value="Reemoon">Reemoon</option>
+                        </select>
+                      </div>
+                      <div
+                        className={
+                          cal.marca === "Sunkist"
+                            ? "sm:col-span-5"
+                            : "sm:col-span-4"
+                        }
+                      >
+                        <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">
+                          Ubicación *
+                        </label>
+                        <input
+                          type="text"
+                          value={cal.ubicacion}
+                          onChange={(e) =>
+                            handleCalibradorChange(
+                              idx,
+                              "ubicacion",
+                              e.target.value,
+                            )
+                          }
+                          placeholder="Ubicación (ej. Nave Limón)"
+                          className="w-full p-1.5 bg-white border border-slate-300 rounded-lg text-slate-900 text-xs"
+                          required
+                        />
+                      </div>
+                      {cal.marca !== "Sunkist" && (
+                        <div className="sm:col-span-2">
+                          <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">
+                            Líneas (Lines)
+                          </label>
+                          <input
+                            type="number"
+                            min="1"
+                            value={cal.lineas}
+                            onChange={(e) =>
+                              handleCalibradorChange(
+                                idx,
+                                "lineas",
+                                Number(e.target.value),
+                              )
+                            }
+                            placeholder="Líneas"
+                            title="Cantidad de líneas (Lines)"
+                            className="w-full p-1.5 bg-white border border-slate-300 rounded-lg text-slate-900 font-mono text-xs text-center"
+                            required
+                          />
+                        </div>
+                      )}
+                      <div
+                        className={
+                          cal.marca === "Sunkist"
+                            ? "sm:col-span-3"
+                            : "sm:col-span-2"
+                        }
+                      >
+                        <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">
+                          Fecha inst. (opc.)
+                        </label>
+                        <input
+                          type="date"
+                          value={cal.fecha_instalacion || ""}
+                          onChange={(e) =>
+                            handleCalibradorChange(
+                              idx,
+                              "fecha_instalacion",
+                              e.target.value || null,
+                            )
+                          }
+                          title="Fecha de creación / instalación (opcional)"
+                          className="w-full p-1.5 bg-white border border-slate-300 rounded-lg text-slate-900 font-mono text-[11px]"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveCalibrador(idx)}
+                        className="sm:col-span-1 p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg justify-self-end"
+                        title="Eliminar calibrador"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+
+                    {cal.marca === "Sunkist" && (
+                      <div className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-end pt-1.5 border-t border-slate-100">
+                        <div className="col-span-2 sm:col-span-5">
+                          <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">
+                            Tipo de máquina
+                          </label>
+                          <input
+                            type="text"
+                            value={cal.tipo_maquina || ""}
+                            onChange={(e) =>
+                              handleCalibradorChange(
+                                idx,
+                                "tipo_maquina",
+                                e.target.value,
+                              )
+                            }
+                            placeholder="Ej. Compac 8L"
+                            className="w-full p-1.5 bg-blue-50/40 border border-blue-200 rounded-lg text-slate-900 text-xs"
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">
+                            L (Lines) *
+                          </label>
+                          <input
+                            type="number"
+                            step="1"
+                            min="1"
+                            value={cal.L ?? ""}
+                            onChange={(e) =>
+                              handleCalibradorChange(
+                                idx,
+                                "L",
+                                e.target.value === ""
+                                  ? null
+                                  : Number(e.target.value),
+                              )
+                            }
+                            placeholder="Cant. líneas"
+                            title="L = Lines (cantidad de líneas)"
+                            className="w-full p-1.5 bg-blue-50/40 border border-blue-200 rounded-lg text-slate-900 font-mono text-xs"
+                            required
+                          />
+                        </div>
+                        <div className="sm:col-span-2">
+                          <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">
+                            D (Drops)
+                          </label>
+                          <input
+                            type="number"
+                            step="any"
+                            min="0"
+                            value={cal.D ?? ""}
+                            onChange={(e) =>
+                              handleCalibradorChange(
+                                idx,
+                                "D",
+                                e.target.value === ""
+                                  ? null
+                                  : Number(e.target.value),
+                              )
+                            }
+                            placeholder="Cant. drops"
+                            title="D = Drops (cantidad de salidas)"
+                            className="w-full p-1.5 bg-blue-50/40 border border-blue-200 rounded-lg text-slate-900 font-mono text-xs"
+                          />
+                        </div>
+                        <div className="col-span-2 sm:col-span-3">
+                          <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">
+                            Modo (W / P)
+                          </label>
+                          <div className="flex items-center gap-1">
+                            {(["W", "P"] as ModoCalibradorSunkist[]).map(
+                              (opt) => {
+                                const selected = (cal.w_o_p || "W") === opt;
+                                return (
+                                  <button
+                                    key={opt}
+                                    type="button"
+                                    onClick={() =>
+                                      handleCalibradorChange(idx, "w_o_p", opt)
+                                    }
+                                    className={`flex-1 py-1.5 rounded-lg text-xs font-bold border transition ${
+                                      selected
+                                        ? "bg-blue-600 border-blue-600 text-white"
+                                        : "bg-white border-slate-300 text-slate-700 hover:bg-slate-100"
+                                    }`}
+                                  >
+                                    {opt}
+                                  </button>
+                                );
+                              },
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* 3. SINGLE UNIFIED DIV FOR ALL MACHINES (CABEZALES CON FRENO Y CASETERAS) */}

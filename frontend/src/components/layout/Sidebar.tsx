@@ -122,7 +122,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     {
       id: "estadisticas",
-      label: "Estadísticas y ZIP Export",
+      label: "Estadísticas y reportes",
       category: "gestion",
       icon: BarChart3,
         disabled: false,
@@ -200,7 +200,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       >
         <div className="p-3 overflow-y-auto flex-1 min-h-0 custom-scrollbar">
           {renderCategory("principal", "Operaciones")}
-          {renderCategory("equipos", "Inventario de Equipos")}
+          {renderCategory("equipos", "Inventario Sinclair")}
           {renderCategory("gestion", "Gestión y Estadísticas")}
         </div>
 
@@ -209,7 +209,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="font-semibold text-slate-400">
             Carlino & Carlino
           </div>
-          <div>Representantes técnicos de Sinclair</div>
         </div>
       </aside>
     </>

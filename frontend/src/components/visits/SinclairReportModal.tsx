@@ -42,7 +42,7 @@ export const SinclairReportModal: React.FC<SinclairReportModalProps> = ({
   isOpen,
   onClose,
 }) => {
-  if (!isOpen || !visita) return null;
+  if (!isOpen || !visita || !visita.reporte) return null;
 
   const { reporte, empaque, tecnicos } = visita;
 
@@ -93,36 +93,36 @@ export const SinclairReportModal: React.FC<SinclairReportModalProps> = ({
       vehiculo: visita.vehiculo,
       empaque_id: visita.empaque?.id || "",
       tecnico_ids: visita.tecnicos.map((t) => t.id),
-      codigo_motivo: Array.isArray(visita.reporte.codigo_motivo)
-        ? visita.reporte.codigo_motivo
-        : [visita.reporte.codigo_motivo],
-      codigo_origen: [visita.reporte.codigo_origen],
-      codigo_tipo_servicio: visita.reporte.codigo_tipo_servicio,
+      codigo_motivo: Array.isArray(reporte.codigo_motivo)
+        ? reporte.codigo_motivo
+        : [reporte.codigo_motivo],
+      codigo_origen: [reporte.codigo_origen],
+      codigo_tipo_servicio: reporte.codigo_tipo_servicio,
       solicitado_por: visita.solicitado_por,
       motivo: visita.motivo,
-      hora_inicio: visita.reporte.hora_inicio,
-      hora_fin: visita.reporte.hora_fin,
-      fuera_de_hora: visita.reporte.fuera_de_hora,
-      comentarios: visita.reporte.comentarios,
-      estructura: visita.reporte.estructura,
-      hora_llamada: visita.reporte.hora_llamada,
-      nombre_cliente: visita.reporte.nombre_cliente,
-      firma_cliente: visita.reporte.firma_cliente,
-      produccion_etiquetada: visita.reporte.produccion_etiquetada,
-      condicion_fruta: visita.reporte.condicion_fruta,
+      hora_inicio: reporte.hora_inicio,
+      hora_fin: reporte.hora_fin,
+      fuera_de_hora: reporte.fuera_de_hora,
+      comentarios: reporte.comentarios,
+      estructura: reporte.estructura,
+      hora_llamada: reporte.hora_llamada,
+      nombre_cliente: reporte.nombre_cliente,
+      firma_cliente: reporte.firma_cliente,
+      produccion_etiquetada: reporte.produccion_etiquetada,
+      condicion_fruta: reporte.condicion_fruta,
       id: visita.id,
-      numero: visita.reporte.numero,
+      numero: reporte.numero,
     };
     const doc = generateVisitPDF(
       visitDTO,
-      visita.reporte.numero,
+      reporte.numero,
       tecNames,
       empName,
       empUbicacion
     );
     if (isNativeApp()) {
       // Android WebView cannot print: hand the PDF to a viewer/print app.
-      exportFileNativeSafely(doc.output("blob"), `Reporte_Sinclair_${visita.reporte.numero}.pdf`, {
+      exportFileNativeSafely(doc.output("blob"), `Reporte_Sinclair_${reporte.numero}.pdf`, {
         persist: false,
         dialogTitle: "Abrir o imprimir reporte con...",
       });
@@ -178,7 +178,7 @@ export const SinclairReportModal: React.FC<SinclairReportModalProps> = ({
           <div className="flex flex-col sm:flex-row justify-between items-start border-b border-slate-200 pb-4">
             <div>
               <h1 className="text-xl font-bold tracking-tight text-slate-900">
-                Informe de servicio y mantenimiento de campo
+                Reporte de servicio Sinclair
               </h1>
             </div>
             <div className="text-right mt-2 sm:mt-0 text-xs text-slate-600">
@@ -273,7 +273,6 @@ export const SinclairReportModal: React.FC<SinclairReportModalProps> = ({
           {/* Structure Breakdown Table */}
           <div>
             <div className="font-bold text-slate-700 text-xs mb-1.5 flex items-center gap-1.5">
-              <Wrench className="w-3.5 h-3.5 text-blue-600" />
               Estructura de Componentes e Intervenciones
             </div>
             <div className="overflow-x-auto border border-slate-200 rounded-xl">

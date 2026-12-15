@@ -15,12 +15,19 @@ from app.schemas.api_contracts import (
     ConsumibleUpdateRequest,
     DeleteResponse,
     EmpaqueCreateRequest,
+    EmpaqueReportOptionsResponse,
     EmpaqueUpdateRequest,
     FrenoCreateRequest,
     FrenoUpdateRequest,
     RestockConsumibleRequest,
     TecnicoCreateRequest,
     TecnicoUpdateRequest, UnvisitedAlert, LowStockAlert, EquipmentByLocationResponse
+)
+from app.schemas.sunkist import (
+    Calibrador,
+    CalibradorCreateRequest,
+    CalibradorUpdateRequest,
+    MarcaCalibrador,
 )
 
 from app.schemas.domain import (
@@ -43,8 +50,9 @@ from app.schemas.domain import (
 from app.services import empaque_service
 from app.dependencies.dependencies import (
     EmpaqueServiceDependency, MachineServiceDependency, OperationServiceDependency, ConsumableServiceDependency,
-    TechnicianServiceDependency, SystemServiceDependency, AuditServiceDependency,
+    TechnicianServiceDependency, SystemServiceDependency, AuditServiceDependency, CalibradorServiceDependency,
 )
+from app.services.exceptions import DomainValidationError, EntityNotFoundError
 from app.services.consumable_service import ConsumableService
 from app.services.system_service import SystemService
 
@@ -81,6 +89,75 @@ def delete_empaque(id: str, service: EmpaqueServiceDependency) -> DeleteResponse
         return { "success": True }
     else:
         raise HTTPException(status_code=404, detail="Can´t delete Empaque with id {id}.")
+
+
+@core_router.get("/empaques/{empaque_id}/report-options", response_model=EmpaqueReportOptionsResponse)
+def get_empaque_report_options(
+    empaque_id: str,
+    service: CalibradorServiceDependency,
+) -> EmpaqueReportOptionsResponse:
+    try:
+        return service.get_empaque_report_options(empaque_id)
+    except EntityNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@core_router.get("/calibradores", response_model=list[Calibrador])
+def get_calibradores(
+    service: CalibradorServiceDependency,
+    empaque_id: str | None = Query(default=None),
+    marca: MarcaCalibrador | None = Query(default=None),
+) -> list[Calibrador]:
+    return service.list_all(empaque_id=empaque_id, marca=marca)
+
+
+@core_router.get("/calibradores/{calibrador_id}", response_model=Calibrador)
+def get_calibrador_by_id(
+    calibrador_id: str,
+    service: CalibradorServiceDependency,
+) -> Calibrador:
+    try:
+        return service.get_by_id(calibrador_id)
+    except EntityNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@core_router.post("/calibradores", response_model=Calibrador)
+def create_calibrador(
+    data: CalibradorCreateRequest,
+    service: CalibradorServiceDependency,
+) -> Calibrador:
+    try:
+        return service.create(data)
+    except EntityNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DomainValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@core_router.put("/calibradores/{calibrador_id}", response_model=Calibrador)
+def update_calibrador(
+    calibrador_id: str,
+    data: CalibradorUpdateRequest,
+    service: CalibradorServiceDependency,
+) -> Calibrador:
+    try:
+        return service.update(calibrador_id, data)
+    except EntityNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DomainValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@core_router.delete("/calibradores/{calibrador_id}", response_model=DeleteResponse)
+def delete_calibrador(
+    calibrador_id: str,
+    service: CalibradorServiceDependency,
+) -> DeleteResponse:
+    try:
+        return DeleteResponse(success=service.delete(calibrador_id))
+    except EntityNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @core_router.get("/machines/location/{empaque_id}", response_model=EquipmentByLocationResponse)

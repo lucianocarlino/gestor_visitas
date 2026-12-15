@@ -135,7 +135,7 @@ export const EmpaquesView: React.FC = () => {
       {/* Grid of Empaques */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {filtered.map((emp) => {
-          const totalLineas = emp.bancos[0].lineas;
+          const totalLineas = (emp.bancos ?? []).reduce((sum, b) => sum + b.lineas, 0);
 
           return (
             <div
@@ -213,6 +213,14 @@ export const EmpaquesView: React.FC = () => {
                     </span>
                     {emp.bancos
                       .map((b) => `${b.id} (${b.lineas} líneas)`)
+                      .join(" · ")}
+                  </div>
+                )}
+                {emp.calibradores && emp.calibradores.length > 0 && (
+                  <div className="text-[11px] text-slate-500 mb-2">
+                    <span className="font-semibold text-slate-700">Calibradores: </span>
+                    {emp.calibradores
+                      .map((c) => `${c.marca} - ${c.ubicacion}`)
                       .join(" · ")}
                   </div>
                 )}

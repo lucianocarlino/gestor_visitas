@@ -225,7 +225,7 @@ export class EmpaqueService {
     return alerts.sort((a, b) => b.dias_sin_visita - a.dias_sin_visita);
   }
 
-  private validateEmpaque(data: Partial<Empaque>): void {
+  private validateEmpaque(data: Partial<Empaque> | CreateEmpaqueDTO): void {
     if (!data.nombre || data.nombre.trim().length === 0) {
       throw new ValidationError('Empaque name is required');
     }

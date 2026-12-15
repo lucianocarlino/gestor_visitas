@@ -3,6 +3,15 @@
  * Adheres strictly to SDD specification
  */
 
+export * from './sunkist';
+import type {
+  Calibrador,
+  CalibradorInput,
+  CreateSunkistVisitDTO,
+  ReporteSunkist,
+  TipoReporte,
+} from './sunkist';
+
 export enum Status {
   PENDING = 'Pendiente',
   READY = 'Listo',
@@ -200,6 +209,7 @@ export interface CreateEmpaqueDTO {
   bancos: Banco[];
   cabezales?: InitialCabezalInput[];
   caseteras?: InitialCaseteraInput[];
+  calibradores?: CalibradorInput[];
 }
 
 export interface Empaque {
@@ -211,6 +221,7 @@ export interface Empaque {
   servicio: boolean;
   distancia: number;
   bancos: Banco[];
+  calibradores?: Calibrador[];
   ultima_visita?: string;
 }
 
@@ -340,6 +351,7 @@ export interface ReporteSinclair {
   hora_inicio: string;
   hora_fin: string;
   fuera_de_hora: boolean;
+  asistencia_remota?: boolean;
   comentarios: string;
   firma_cliente?: string;
   nombre_cliente: string;
@@ -357,11 +369,14 @@ export interface Visita {
   vehiculo: Vehiculo;
   tecnicos: Tecnico[];
   empaque: Empaque;
-  reporte: ReporteSinclair;
+  tipo_reporte?: TipoReporte;
+  reporte?: ReporteSinclair | null;
+  reporte_sunkist?: ReporteSunkist | null;
   estado_sincronizacion: 'synced' | 'pending';
 }
 
 export interface CreateVisitDTO {
+  tipo_reporte?: 'sinclair';
   vehiculo: Vehiculo;
   empaque_id: string;
   tecnico_ids: string[];
@@ -373,6 +388,7 @@ export interface CreateVisitDTO {
   hora_inicio: string;
   hora_fin: string;
   fuera_de_hora: boolean;
+  asistencia_remota?: boolean;
   comentarios: string;
   estructura: ItemEstructura[];
   hora_llamada: string;
@@ -383,6 +399,12 @@ export interface CreateVisitDTO {
   id?: string; // Optional client-generated offline ID
   numero?: string; // FSR report number (e.g. LC2609GRPS)
   fecha?: string;
+}
+
+export type CreateVisitPayload = CreateVisitDTO | CreateSunkistVisitDTO;
+
+export function isSunkistVisitDTO(dto: CreateVisitPayload): dto is CreateSunkistVisitDTO {
+  return dto.tipo_reporte === 'sunkist';
 }
 
 export interface CreateReeplaceDTO {

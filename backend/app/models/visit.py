@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, time
+from datetime import date, datetime
 
 from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -8,8 +8,11 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base, TimestampMixin
 from app.models.common import generate_id
 from app.models.location import EmpaqueModel
+from app.models.sunkist_report import ReporteSunkistModel, parse_report_datetime
 from app.models.technician import TecnicoModel
-from app.schemas.domain import CodigoMotivo, CodigoResolucion, CreateVisitDTO, ItemEstructura, ReporteSinclair, Visita
+from app.schemas.api_contracts import CreateVisitPayload
+from app.schemas.domain import CodigoMotivo, CodigoResolucion, ItemEstructura, ReporteSinclair, Visita
+from app.schemas.sunkist import TipoReporte
 
 
 def _serialize_motivos(motivos: list[CodigoMotivo] | CodigoMotivo | str) -> str:
@@ -31,30 +34,43 @@ class VisitaModel(TimestampMixin, Base):
     solicitado_por: Mapped[str] = mapped_column(String(150))
     vehiculo: Mapped[str] = mapped_column(String(30))
     empaque_id: Mapped[str] = mapped_column(ForeignKey("empaques.id"), index=True)
+    tipo_reporte: Mapped[str] = mapped_column(
+        String(30),
+        default=TipoReporte.SINCLAIR.value,
+        server_default=TipoReporte.SINCLAIR.value,
+        index=True,
+    )
     estado_sincronizacion: Mapped[str] = mapped_column(String(20), default="synced", index=True)
 
     empaque: Mapped[EmpaqueModel | None] = relationship(lazy="joined")
     tecnicos: Mapped[list[VisitaTecnicoModel]] = relationship(
         back_populates="visita", cascade="all, delete-orphan", lazy="joined"
     )
-    reporte: Mapped[ReporteSinclairModel] = relationship(
+    reporte: Mapped[ReporteSinclairModel | None] = relationship(
+        back_populates="visita", cascade="all, delete-orphan", uselist=False, lazy="joined"
+    )
+    reporte_sunkist: Mapped[ReporteSunkistModel | None] = relationship(
         back_populates="visita", cascade="all, delete-orphan", uselist=False, lazy="joined"
     )
 
     @classmethod
     def from_create_dto(
         cls,
-        data: CreateVisitDTO,
+        data: CreateVisitPayload,
         *,
         fecha: datetime | None = None,
         estado_sincronizacion: str = "synced",
     ) -> "VisitaModel":
+        resolved_fecha = fecha
+        if resolved_fecha is None and getattr(data, "fecha", None):
+            resolved_fecha = datetime.fromisoformat(str(data.fecha).replace("Z", "+00:00"))
         kwargs: dict[str, object] = {
-            "fecha": fecha or datetime.now(),
+            "fecha": resolved_fecha or datetime.now(),
             "motivo": data.motivo,
             "solicitado_por": data.solicitado_por,
             "vehiculo": data.vehiculo,
             "empaque_id": data.empaque_id,
+            "tipo_reporte": data.tipo_reporte.value,
             "estado_sincronizacion": estado_sincronizacion,
         }
         if data.id is not None:
@@ -69,7 +85,9 @@ class VisitaModel(TimestampMixin, Base):
             solicitado_por=self.solicitado_por,
             vehiculo=self.vehiculo,
             tecnicos=[vt.tecnico.to_domain() for vt in self.tecnicos if vt.tecnico],
+            tipo_reporte=TipoReporte(self.tipo_reporte),
             reporte=self.reporte.to_domain() if self.reporte else None,
+            reporte_sunkist=self.reporte_sunkist.to_domain() if self.reporte_sunkist else None,
             empaque=self.empaque.to_domain() if self.empaque else None,
             estado_sincronizacion=self.estado_sincronizacion
         )
@@ -124,20 +142,25 @@ class ReporteSinclairModel(TimestampMixin, Base):
 
     @classmethod
     def from_create_dto(
-        cls, data: CreateVisitDTO, *, numero: str
+        cls,
+        data: CreateVisitPayload,
+        *,
+        numero: str,
+        reference_date: date | None = None,
     ) -> "ReporteSinclairModel":
+        ref_date = reference_date or datetime.now().date()
         reporte = cls(
             numero=numero,
             codigo_motivo=_serialize_motivos(data.codigo_motivo),
             codigo_origen=data.codigo_origen[0] if isinstance(data.codigo_origen, list) else data.codigo_origen,
             codigo_tipo_servicio=data.codigo_tipo_servicio,
-            hora_inicio=datetime.combine(datetime.now().date(), time.fromisoformat(data.hora_inicio)),
-            hora_fin=datetime.combine(datetime.now().date(), time.fromisoformat(data.hora_fin)),
+            hora_inicio=parse_report_datetime(data.hora_inicio, ref_date),
+            hora_fin=parse_report_datetime(data.hora_fin, ref_date),
             fuera_de_hora=data.fuera_de_hora,
             comentarios=data.comentarios,
             firma_cliente=data.firma_cliente,
             nombre_cliente=data.nombre_cliente,
-            hora_llamada=datetime.combine(datetime.now().date(), time.fromisoformat(data.hora_llamada)),
+            hora_llamada=parse_report_datetime(data.hora_llamada, ref_date),
             produccion_etiquetada=data.produccion_etiquetada,
             condicion_fruta=data.condicion_fruta,
         )
