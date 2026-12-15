@@ -244,10 +244,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <h1 className="text-2xl font-bold">
               Estadísticas y Exportación de Reportes
             </h1>
-            <p className="text-sm text-blue-100/80 mt-1 max-w-xl">
-              Métricas, estadisticas por técnico y descarga
-              de reportes PDF en formato ZIP.
-            </p>
           </div>
 
           <div className="flex flex-wrap gap-3">
