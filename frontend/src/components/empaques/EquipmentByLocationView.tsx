@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { coreApi } from "../../services/apiClient";
 import { Cabezal, Casetera, Empaque, Freno, Status } from "../../types/domain";
+import { sortByLabel } from "../../utils/sortOptions";
 
 export const EquipmentByLocationView: React.FC = () => {
   const [empaques, setEmpaques] = useState<Empaque[]>([]);
@@ -88,7 +89,7 @@ export const EquipmentByLocationView: React.FC = () => {
               onChange={(e) => setSelectedEmpaqueId(e.target.value)}
               className="p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-none min-w-[220px]"
             >
-              {empaques.map((e) => (
+              {sortByLabel(empaques, (e) => e.nombre).map((e) => (
                 <option key={e.id} value={e.id}>
                   {e.nombre} ({e.distancia} km)
                 </option>

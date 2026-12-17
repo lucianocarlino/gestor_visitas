@@ -361,8 +361,8 @@ export const TechniciansView: React.FC = () => {
                     onChange={(e) => setFormData({ ...formData, rol: e.target.value as any })}
                     className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none font-semibold"
                   >
-                    <option value="tecnico">Técnico</option>
                     <option value="admin">Administrador</option>
+                    <option value="tecnico">Técnico</option>
                   </select>
                 </div>
 
@@ -483,8 +483,8 @@ export const TechniciansView: React.FC = () => {
                     onChange={(e) => setEditFormData({ ...editFormData, rol: e.target.value as any })}
                     className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:outline-none font-semibold"
                   >
-                    <option value="tecnico">Técnico</option>
                     <option value="admin">Administrador</option>
+                    <option value="tecnico">Técnico</option>
                   </select>
                 </div>
 

@@ -32,6 +32,7 @@ import {
   Status,
   Tecnico,
 } from '../../types/domain';
+import { sortByLabel } from '../../utils/sortOptions';
 
 interface NewServicioModalProps {
   isOpen: boolean;
@@ -297,7 +298,7 @@ export const NewServicioModal: React.FC<NewServicioModalProps> = ({
                 <option value="">
                   -- Seleccione {machineType} con estado "Pendiente" ({currentPendingMachines.length}) --
                 </option>
-                {currentPendingMachines.map((m) => (
+                {sortByLabel(currentPendingMachines, (m) => String(m.id)).map((m) => (
                   <option key={m.id} value={m.id}>
                     {m.id} — Estado: {m.estado} | Ubicación: {m.ubicacion}
                   </option>
@@ -381,7 +382,7 @@ export const NewServicioModal: React.FC<NewServicioModalProps> = ({
                 onChange={(e) => setSelectedConsumibleId(e.target.value)}
                 className="flex-1 p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900"
               >
-                {consumiblesList.map((c) => (
+                {sortByLabel(consumiblesList, (c) => c.nombre).map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.nombre} (Stock actual: {c.stock} uds)
                   </option>

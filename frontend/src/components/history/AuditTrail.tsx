@@ -33,6 +33,7 @@ import { coreApi } from '../../services/apiClient';
 import { AuditEntry, AuditCategory, AuditAction } from '../../types/domain';
 import { useAuth } from '../../context/AuthContext';
 import { isNativeApp } from '../../platform/nativePlatform';
+import { sortByLabel } from '../../utils/sortOptions';
 import { exportFileNativeSafely } from '../../platform/nativeFileExport';
 
 interface AuditTrailProps {
@@ -409,7 +410,7 @@ export const AuditTrail: React.FC<AuditTrailProps> = () => {
               className="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
             >
               <option value="all">Todos los Usuarios ({uniqueUsers.length})</option>
-              {uniqueUsers.map((u) => (
+              {sortByLabel(uniqueUsers, (u) => `${u.id} - ${u.name}`).map((u) => (
                 <option key={u.id} value={u.id}>
                   {u.id} - {u.name} {u.role === 'admin' ? '(Admin)' : ''}
                 </option>
@@ -429,7 +430,7 @@ export const AuditTrail: React.FC<AuditTrailProps> = () => {
               className="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-800 font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
             >
               <option value="all">Todas las Acciones ({uniqueActions.length})</option>
-              {uniqueActions.map((act) => (
+              {sortByLabel(uniqueActions, (act) => act).map((act) => (
                 <option key={act} value={act}>
                   {act}
                 </option>

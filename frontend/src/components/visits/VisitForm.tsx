@@ -56,6 +56,7 @@ import {
 } from '../../utils/visitScheduleValidation';
 import { SunkistVisitSections } from './SunkistVisitSections';
 import { VisitPdfPreviewModal } from './VisitPdfPreviewModal';
+import { sortByLabel } from '../../utils/sortOptions';
 
 interface VisitFormProps {
   onSuccess?: () => void;
@@ -717,7 +718,7 @@ export const VisitForm: React.FC<VisitFormProps> = ({ onSuccess, onCancel }) => 
               className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
               required
             >
-              {empaques.map((e) => (
+              {sortByLabel(empaques, (e) => e.nombre).map((e) => (
                 <option key={e.id} value={e.id}>
                   {e.nombre} ({e.distancia} km)
                 </option>
@@ -733,7 +734,7 @@ export const VisitForm: React.FC<VisitFormProps> = ({ onSuccess, onCancel }) => 
               onChange={(e) => setVehiculo(e.target.value as Vehiculo)}
               className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-none"
             >
-              {Object.values(Vehiculo).map((v) => (
+              {sortByLabel(Object.values(Vehiculo), (v) => v).map((v) => (
                 <option key={v} value={v}>
                   {v}
                 </option>
@@ -876,7 +877,7 @@ export const VisitForm: React.FC<VisitFormProps> = ({ onSuccess, onCancel }) => 
                 onChange={(e) => setCodigoTipoServicio(e.target.value as CodigoTipoServicio)}
                 className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
               >
-                {Object.entries(CodigoTipoServicio).map(([k, v]) => (
+                {sortByLabel(Object.entries(CodigoTipoServicio), ([k, v]) => `${k} - ${v}`).map(([k, v]) => (
                   <option key={k} value={v}>
                     {k} - {v}
                   </option>
@@ -1177,7 +1178,7 @@ export const VisitForm: React.FC<VisitFormProps> = ({ onSuccess, onCancel }) => 
                         </button>
                         {openMotivoDropdownIdx === idx && (
                           <div className="absolute z-20 mt-1 w-56 bg-white border border-slate-300 rounded-lg shadow-lg py-1 max-h-60 overflow-auto">
-                            {Object.entries(CodigoMotivo).map(([k, v]) => {
+                            {sortByLabel(Object.entries(CodigoMotivo), ([k, v]) => `${k} - ${v}`).map(([k, v]) => {
                               const isSelected = currentList.some(
                                 (m) => m === v || String(m) === k
                               );
@@ -1211,7 +1212,7 @@ export const VisitForm: React.FC<VisitFormProps> = ({ onSuccess, onCancel }) => 
                     onChange={(e) => handleEstructuraChange(idx, 'codigo_origen', e.target.value as CodigoOrden)}
                     className="w-full p-1.5 bg-white border border-slate-300 rounded-lg text-slate-900"
                   >
-                    {Object.entries(CodigoOrden).map(([k, v]) => (
+                    {sortByLabel(Object.entries(CodigoOrden), ([k, v]) => `${k} - ${v}`).map(([k, v]) => (
                       <option key={k} value={k}>
                         {k} - {v}
                       </option>
@@ -1227,7 +1228,7 @@ export const VisitForm: React.FC<VisitFormProps> = ({ onSuccess, onCancel }) => 
                     }
                     className="w-full p-1.5 bg-white border border-slate-300 rounded-lg text-slate-900"
                   >
-                    {Object.entries(CodigoResolucion).map(([k, v]) => {
+                    {sortByLabel(Object.entries(CodigoResolucion), ([k, v]) => `${k.replace(/^_/, '')} - ${v}`).map(([k, v]) => {
                       const cleanCode = k.replace(/^_/, '');
                       return (
                         <option key={k} value={v}>

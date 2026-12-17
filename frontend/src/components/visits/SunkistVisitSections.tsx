@@ -16,6 +16,7 @@ import {
   SunkistChecklistTemplateResponse,
   summarizeSunkistSistema,
 } from "../../types/domain";
+import { sortByLabel } from "../../utils/sortOptions";
 
 interface SunkistVisitSectionsProps {
   sistemas: SistemaCalibrador[];
@@ -259,7 +260,7 @@ export const SunkistVisitSections: React.FC<SunkistVisitSectionsProps> = ({
                 className="w-full p-2.5 bg-white border border-blue-300 rounded-lg text-slate-900 font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
                 required
               >
-                {sistemas.map((sis) => {
+                {sortByLabel(sistemas, (sis) => sis.ubicacion).map((sis) => {
                   const sum = summarizeSunkistSistema(sis);
                   const countText =
                     sum.sunkistCount > 1
@@ -267,7 +268,7 @@ export const SunkistVisitSections: React.FC<SunkistVisitSectionsProps> = ({
                       : "";
                   return (
                     <option key={sis.id} value={sis.id}>
-                      {sis.ubicacion} — {sis.lineas} líneas
+                      {sis.ubicacion} — {sum.tipo_maquina || "Sunkist"} · {sum.L} L{countText}
                     </option>
                   );
                 })}

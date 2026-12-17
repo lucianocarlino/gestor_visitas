@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { coreApi } from "../../services/apiClient";
 import { Cambio, Empaque, Freno, Movimiento, Status } from "../../types/domain";
+import { sortByLabel } from "../../utils/sortOptions";
 import { MachineModal } from "./MachineModal";
 import {useAuth} from "@/src/context/AuthContext.tsx";
 
@@ -120,9 +121,11 @@ export const FrenosView: React.FC = () => {
             className="p-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-700"
           >
             <option value="all">Todos los estados</option>
-            <option value={Status.USING}>En uso</option>
-            <option value={Status.READY}>Listo</option>
-            <option value={Status.PENDING}>Pendiente</option>
+            {sortByLabel(Object.values(Status), (st) => st).map((st) => (
+              <option key={st} value={st}>
+                {st}
+              </option>
+            ))}
           </select>
         </div>
           {isAuthenticated && (

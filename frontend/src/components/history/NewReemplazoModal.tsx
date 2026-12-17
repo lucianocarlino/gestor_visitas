@@ -28,6 +28,7 @@ import {
   Status,
   Tecnico,
 } from "../../types/domain";
+import { sortByLabel } from "../../utils/sortOptions";
 
 interface NewReemplazoModalProps {
   isOpen: boolean;
@@ -320,7 +321,7 @@ export const NewReemplazoModal: React.FC<NewReemplazoModalProps> = ({
                   className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-semibold"
                   required
                 >
-                  {empaques.map((emp) => (
+                  {sortByLabel(empaques, (emp) => emp.nombre).map((emp) => (
                     <option key={emp.id} value={emp.id}>
                       {emp.nombre} ({emp.ubicacion} - {emp.distancia} km)
                     </option>
@@ -339,7 +340,7 @@ export const NewReemplazoModal: React.FC<NewReemplazoModalProps> = ({
                     className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-medium"
                     required
                   >
-                    {selectedEmpaque.bancos.map((b) => (
+                    {sortByLabel(selectedEmpaque.bancos, (b) => b.id).map((b) => (
                       <option key={b.id} value={b.id}>
                         {b.id} ({b.lineas} líneas - Inst. {b.fecha_instalacion})
                       </option>
@@ -381,7 +382,7 @@ export const NewReemplazoModal: React.FC<NewReemplazoModalProps> = ({
                     <option value="">
                       -- Sin equipo retirado --
                     </option>
-                    {machinesInSelectedEmpaque.map((m) => (
+                    {sortByLabel(machinesInSelectedEmpaque, (m) => String(m.id)).map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.id} ({m.estado})
                       </option>
@@ -416,7 +417,7 @@ export const NewReemplazoModal: React.FC<NewReemplazoModalProps> = ({
                     <option value="">
                       -- Seleccione {tipo} del taller --
                     </option>
-                    {machinesReadyInWorkshop.map((m) => (
+                    {sortByLabel(machinesReadyInWorkshop, (m) => String(m.id)).map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.id} (Listo - Taller Central)
                       </option>

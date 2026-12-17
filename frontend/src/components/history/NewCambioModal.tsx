@@ -25,6 +25,7 @@ import {
   Status,
   Tecnico,
 } from "../../types/domain";
+import { sortByLabel } from "../../utils/sortOptions";
 
 interface NewCambioModalProps {
   isOpen: boolean;
@@ -252,7 +253,7 @@ export const NewCambioModal: React.FC<NewCambioModalProps> = ({
                   onChange={(e) => setEmpaqueId(e.target.value)}
                   className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 disabled:opacity-50"
                 >
-                  {empaques.map((emp) => (
+                  {sortByLabel(empaques, (emp) => emp.nombre).map((emp) => (
                     <option key={emp.id} value={emp.id}>
                       {emp.nombre} ({emp.ubicacion})
                     </option>
@@ -297,7 +298,7 @@ export const NewCambioModal: React.FC<NewCambioModalProps> = ({
                   <option value="">
                     -- Seleccione un Cabezal de {empaques.filter((e) => e.id === empaqueId)[0]?.nombre} ({filteredCabezales.length}) --
                   </option>
-                  {filteredCabezales.map((c) => (
+                  {sortByLabel(filteredCabezales, (c) => c.id).map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.id} — Ubicación: {c.ubicacion} | Estado: {c.estado} |
                       Freno actual: {c.freno_actual_id || "Ninguno"}
@@ -340,7 +341,7 @@ export const NewCambioModal: React.FC<NewCambioModalProps> = ({
                     <option value="">
                       -- Seleccione Freno Listo ({readyFrenos.length}) --
                     </option>
-                    {readyFrenos.map((f) => (
+                    {sortByLabel(readyFrenos, (f) => f.id).map((f) => (
                       <option key={f.id} value={f.id}>
                         {f.id} ({f.estado} - Ubicación: {empaques.filter((e) => e.id === f.ubicacion)[0]?.nombre})
                       </option>

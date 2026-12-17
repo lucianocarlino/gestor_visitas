@@ -8,6 +8,7 @@ import React, { useState } from 'react';
 import { X, Save, AlertCircle } from 'lucide-react';
 import { Status, MachineType, Empaque } from '../../types/domain';
 import { coreApi } from '../../services/apiClient';
+import { sortByLabel } from '../../utils/sortOptions';
 
 interface MachineModalProps {
   type: MachineType;
@@ -130,7 +131,7 @@ export const MachineModal: React.FC<MachineModalProps> = ({
               onChange={(e) => setEstado(e.target.value as Status)}
               className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
             >
-              {Object.values(Status).map((st) => (
+              {sortByLabel(Object.values(Status), (st) => st).map((st) => (
                 <option key={st} value={st}>
                   {st}
                 </option>
@@ -146,11 +147,11 @@ export const MachineModal: React.FC<MachineModalProps> = ({
 
               className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
             >
-              {empaques.map((e) => (
+              {sortByLabel(empaques, (e) => e.nombre).map((e) => (
                 <option key={e.id} value={e.id}>
                   {e.nombre}
                 </option>
-              ))}f
+              ))}
             </select>
           </div>
 

@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { coreApi } from '../../services/apiClient';
 import { Empaque, Tecnico } from '../../types/domain';
+import { sortByLabel } from '../../utils/sortOptions';
 
 interface NewMovimientoModalProps {
   isOpen: boolean;
@@ -219,7 +220,7 @@ export const NewMovimientoModal: React.FC<NewMovimientoModalProps> = ({
                   className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900"
                   required
                 >
-                  {tecnicos.map((t) => (
+                  {sortByLabel(tecnicos, (t) => t.nombre).map((t) => (
                     <option key={t.id} value={t.id}>
                       {t.nombre} ({t.rol})
                     </option>
@@ -245,7 +246,7 @@ export const NewMovimientoModal: React.FC<NewMovimientoModalProps> = ({
                   className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900"
                   required
                 >
-                  {empaques.map((emp) => (
+                  {sortByLabel(empaques, (emp) => emp.nombre).map((emp) => (
                     <option key={emp.id} value={emp.id}>
                       {emp.nombre} ({emp.ubicacion})
                     </option>
@@ -261,7 +262,7 @@ export const NewMovimientoModal: React.FC<NewMovimientoModalProps> = ({
                   className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 font-bold"
                   required
                 >
-                  {empaques.map((emp) => (
+                  {sortByLabel(empaques, (emp) => emp.nombre).map((emp) => (
                     <option key={emp.id} value={emp.id}>
                       {emp.nombre} ({emp.ubicacion})
                     </option>

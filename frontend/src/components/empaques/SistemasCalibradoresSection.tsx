@@ -240,9 +240,9 @@ export const SistemasCalibradoresSection: React.FC<
                           }
                           className="w-full p-1.5 bg-white border border-slate-300 rounded-lg text-slate-900 text-xs font-bold"
                         >
+                          <option value="Reemoon">Reemoon</option>
                           <option value="Sunkist">Sunkist</option>
                           <option value="Tomra">Tomra</option>
-                          <option value="Reemoon">Reemoon</option>
                         </select>
                       </div>
                       <div className="sm:col-span-2">
