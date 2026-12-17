@@ -42,6 +42,7 @@ import {
     Status, StatusTecnico,
 } from "../../types/domain";
 import { SinclairReportModal } from "../visits/SinclairReportModal";
+import { SunkistReportModal } from "../visits/SunkistReportModal";
 import {
   downloadVisitPDF,
   downloadVisitsAsZip,
@@ -376,6 +377,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </div>
             ) : (
               recentVisits.map((visit) => {
+                const isSunkist =
+                  visit.tipo_reporte === "sunkist" ||
+                  Boolean(visit.reporte_sunkist);
                 return (
                   <div
                     key={visit.id}
@@ -390,7 +394,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           Reporte #{visit.reporte?.numero || visit.reporte_sunkist?.numero || '-'}
                         </span>
                       </div>
-                      <div className="text-slate-500 flex items-center gap-3">
+                      <div className="text-slate-500 flex flex-wrap items-center gap-3">
                         <span>
                           Fecha: {new Date(visit.fecha).toLocaleDateString()}
                         </span>
@@ -405,6 +409,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           {typeof visit.vehiculo === "object"
                             ? `${visit.vehiculo?.marca || ""} ${visit.vehiculo?.modelo || ""}`
                             : visit.vehiculo}
+                        </span>
+                        <span>•</span>
+                        <span className="font-semibold text-slate-700">
+                          Tipo: {isSunkist ? "Sunkist" : "Sinclair"}
                         </span>
                       </div>
                     </div>
@@ -515,14 +523,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </div>
 
-      {/* Sinclair Report View Modal */}
-      {selectedVisitReport && (
-        <SinclairReportModal
-          visita={selectedVisitReport}
-          isOpen={!!selectedVisitReport}
-          onClose={() => setSelectedVisitReport(null)}
-        />
-      )}
+      {/* Report View Modal (Sinclair or Sunkist) */}
+      {selectedVisitReport &&
+        (selectedVisitReport.tipo_reporte === "sunkist" ||
+        Boolean(selectedVisitReport.reporte_sunkist) ? (
+          <SunkistReportModal
+            visita={selectedVisitReport}
+            isOpen={!!selectedVisitReport}
+            onClose={() => setSelectedVisitReport(null)}
+          />
+        ) : (
+          <SinclairReportModal
+            visita={selectedVisitReport}
+            isOpen={!!selectedVisitReport}
+            onClose={() => setSelectedVisitReport(null)}
+          />
+        ))}
     </div>
   );
 };
