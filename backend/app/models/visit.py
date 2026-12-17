@@ -40,6 +40,11 @@ class VisitaModel(TimestampMixin, Base):
         server_default=TipoReporte.SINCLAIR.value,
         index=True,
     )
+    asistencia_remota: Mapped[bool] = mapped_column(
+        Boolean,
+        default=False,
+        server_default="false",
+    )
     estado_sincronizacion: Mapped[str] = mapped_column(String(20), default="synced", index=True)
 
     empaque: Mapped[EmpaqueModel | None] = relationship(lazy="joined")
@@ -71,6 +76,7 @@ class VisitaModel(TimestampMixin, Base):
             "vehiculo": data.vehiculo,
             "empaque_id": data.empaque_id,
             "tipo_reporte": data.tipo_reporte.value,
+            "asistencia_remota": bool(getattr(data, "asistencia_remota", False)),
             "estado_sincronizacion": estado_sincronizacion,
         }
         if data.id is not None:
@@ -86,6 +92,7 @@ class VisitaModel(TimestampMixin, Base):
             vehiculo=self.vehiculo,
             tecnicos=[vt.tecnico.to_domain() for vt in self.tecnicos if vt.tecnico],
             tipo_reporte=TipoReporte(self.tipo_reporte),
+            asistencia_remota=bool(self.asistencia_remota),
             reporte=self.reporte.to_domain() if self.reporte else None,
             reporte_sunkist=self.reporte_sunkist.to_domain() if self.reporte_sunkist else None,
             empaque=self.empaque.to_domain() if self.empaque else None,

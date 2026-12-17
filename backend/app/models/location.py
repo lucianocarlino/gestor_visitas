@@ -6,12 +6,12 @@ from sqlalchemy import Boolean, Date, DateTime, Float, ForeignKey, Integer, Stri
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
-from app.models.calibrador import CalibradorModel
+from app.models.calibrador import SistemaCalibradorModel
 from app.models.common import generate_id
 from app.schemas.api_contracts import EmpaqueUpdateRequest
 
 from app.schemas.domain import Empaque, Banco, CreateEmpaqueDTO
-from app.schemas.sunkist import CalibradorInput
+from app.schemas.sunkist import SistemaCalibradorInput
 
 
 class EmpaqueModel(TimestampMixin, Base):
@@ -29,7 +29,7 @@ class EmpaqueModel(TimestampMixin, Base):
     bancos: Mapped[list[BancoModel]] = relationship(
         back_populates="empaque", cascade="all, delete-orphan"
     )
-    calibradores: Mapped[list[CalibradorModel]] = relationship(
+    sistemas_calibradores: Mapped[list[SistemaCalibradorModel]] = relationship(
         back_populates="empaque", cascade="all, delete-orphan", lazy="selectin"
     )
 
@@ -48,9 +48,10 @@ class EmpaqueModel(TimestampMixin, Base):
 
         empaque = cls(**kwargs)
         empaque.bancos = [BancoModel.from_domain(item) for item in data.bancos]
-        if data.calibradores is not None:
-            empaque.calibradores = [
-                CalibradorModel.from_input(item) for item in data.calibradores
+        if data.sistemas_calibradores is not None:
+            empaque.sistemas_calibradores = [
+                SistemaCalibradorModel.from_input(item)
+                for item in data.sistemas_calibradores
             ]
         return empaque
 
@@ -78,25 +79,25 @@ class EmpaqueModel(TimestampMixin, Base):
             )
         if data.bancos is not None:
             current.bancos = [BancoModel.from_domain(item) for item in data.bancos]
-        if data.calibradores is not None:
-            cls._sync_calibradores(current, data.calibradores)
+        if data.sistemas_calibradores is not None:
+            cls._sync_sistemas_calibradores(current, data.sistemas_calibradores)
         return current
 
     @staticmethod
-    def _sync_calibradores(
+    def _sync_sistemas_calibradores(
         current: "EmpaqueModel",
-        items: list[CalibradorInput],
+        items: list[SistemaCalibradorInput],
     ) -> None:
-        existing_by_id = {cal.id: cal for cal in current.calibradores}
-        updated: list[CalibradorModel] = []
+        existing_by_id = {sis.id: sis for sis in current.sistemas_calibradores}
+        updated: list[SistemaCalibradorModel] = []
         for item in items:
             existing = existing_by_id.get(item.id) if item.id else None
             if existing is not None:
                 existing.apply_input(item)
                 updated.append(existing)
             else:
-                updated.append(CalibradorModel.from_input(item))
-        current.calibradores = updated
+                updated.append(SistemaCalibradorModel.from_input(item))
+        current.sistemas_calibradores = updated
 
     def to_domain(self) -> Empaque:
         return Empaque(
@@ -108,7 +109,7 @@ class EmpaqueModel(TimestampMixin, Base):
             servicio=self.servicio,
             distancia=self.distancia,
             bancos=[banco.to_domain() for banco in self.bancos],
-            calibradores=[cal.to_domain() for cal in self.calibradores],
+            sistemas_calibradores=[sis.to_domain() for sis in self.sistemas_calibradores],
             ultima_visita=self.ultima_visita.isoformat() if self.ultima_visita else None,
         )
 

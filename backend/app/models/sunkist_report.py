@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date, datetime, time
 from typing import TYPE_CHECKING
 
@@ -12,6 +13,7 @@ from app.schemas.api_contracts import CreateSunkistVisitDTO
 from app.schemas.sunkist import (
     ItemsClienteSunkist,
     ItemsSunkist,
+    MarcaCalibrador,
     ModoCalibradorSunkist,
     MuestreoFrutaSunkist,
     MuestreoFrutaSunkistInput,
@@ -19,8 +21,40 @@ from app.schemas.sunkist import (
 )
 
 if TYPE_CHECKING:
-    from app.models.calibrador import CalibradorModel
+    from app.models.calibrador import SistemaCalibradorModel
     from app.models.visit import VisitaModel
+
+
+@dataclass(frozen=True)
+class SunkistSistemaSnapshot:
+    ubicacion: str
+    tipo_maquina: str
+    L: float | None
+    D: float | None
+    w_o_p: str | None
+
+
+def summarize_sunkist_sistema(sistema: SistemaCalibradorModel) -> SunkistSistemaSnapshot:
+    sunkist_cals = [
+        cal for cal in sistema.calibradores if cal.marca == MarcaCalibrador.SUNKIST.value
+    ]
+    total_l = float(sum(cal.lineas for cal in sunkist_cals)) if sunkist_cals else None
+    shared_d = next((cal.D for cal in sunkist_cals if cal.D is not None), None)
+    shared_wop = next((cal.w_o_p for cal in sunkist_cals if cal.w_o_p is not None), None)
+    tipos = list(
+        dict.fromkeys(
+            cal.tipo_maquina.strip()
+            for cal in sunkist_cals
+            if cal.tipo_maquina and cal.tipo_maquina.strip()
+        )
+    )
+    return SunkistSistemaSnapshot(
+        ubicacion=sistema.ubicacion,
+        tipo_maquina=" / ".join(tipos),
+        L=total_l,
+        D=shared_d,
+        w_o_p=shared_wop,
+    )
 
 
 def parse_report_datetime(raw: str, reference_date: date) -> datetime:
@@ -180,8 +214,8 @@ class ReporteSunkistModel(TimestampMixin, Base):
     visita_id: Mapped[str] = mapped_column(
         ForeignKey("visitas.id", ondelete="CASCADE"), unique=True, index=True
     )
-    calibrador_id: Mapped[str | None] = mapped_column(
-        ForeignKey("calibradores.id", ondelete="SET NULL"), nullable=True, index=True
+    sistema_calibrador_id: Mapped[str | None] = mapped_column(
+        ForeignKey("sistemas_calibradores.id", ondelete="SET NULL"), nullable=True, index=True
     )
     numero: Mapped[str] = mapped_column(String(30), unique=True, index=True)
     psr: Mapped[str] = mapped_column(String(20), default="TUC")
@@ -205,7 +239,7 @@ class ReporteSunkistModel(TimestampMixin, Base):
     nombre_cliente: Mapped[str] = mapped_column(String(150), default="")
 
     visita: Mapped[VisitaModel] = relationship(back_populates="reporte_sunkist")
-    calibrador: Mapped[CalibradorModel | None] = relationship()
+    sistema_calibrador: Mapped[SistemaCalibradorModel | None] = relationship()
     items_cliente: Mapped[ItemsClienteModel | None] = relationship(
         back_populates="reporte",
         cascade="all, delete-orphan",
@@ -231,20 +265,21 @@ class ReporteSunkistModel(TimestampMixin, Base):
         data: CreateSunkistVisitDTO,
         *,
         numero: str,
-        calibrador: CalibradorModel | None,
+        sistema: SistemaCalibradorModel | None,
         reference_date: date,
     ) -> ReporteSunkistModel:
-        ubicacion = data.ubicacion_maquina or (calibrador.ubicacion if calibrador else "")
-        tipo_maq = data.tipo_maquina or (calibrador.tipo_maquina if calibrador and calibrador.tipo_maquina else "")
-        val_l = data.L if data.L is not None else (calibrador.L if calibrador else None)
-        val_d = data.D if data.D is not None else (calibrador.D if calibrador else None)
+        snap = summarize_sunkist_sistema(sistema) if sistema else None
+        ubicacion = data.ubicacion_maquina or (snap.ubicacion if snap else "")
+        tipo_maq = data.tipo_maquina or (snap.tipo_maquina if snap else "")
+        val_l = data.L if data.L is not None else (snap.L if snap else None)
+        val_d = data.D if data.D is not None else (snap.D if snap else None)
         val_wop = (
             data.w_o_p.value
             if data.w_o_p is not None
-            else (calibrador.w_o_p if calibrador else None)
+            else (snap.w_o_p if snap else None)
         )
         reporte = cls(
-            calibrador_id=calibrador.id if calibrador else data.calibrador_id,
+            sistema_calibrador_id=sistema.id if sistema else data.sistema_calibrador_id,
             numero=numero,
             psr=data.psr,
             hora_llamada=parse_report_datetime(data.hora_llamada, reference_date),
@@ -277,7 +312,7 @@ class ReporteSunkistModel(TimestampMixin, Base):
     def to_domain(self) -> ReporteSunkist:
         return ReporteSunkist(
             id=self.id,
-            calibrador_id=self.calibrador_id,
+            sistema_calibrador_id=self.sistema_calibrador_id,
             numero=self.numero,
             psr=self.psr,
             hora_llamada=self.hora_llamada.isoformat(),

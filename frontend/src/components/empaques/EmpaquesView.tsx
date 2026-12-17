@@ -216,11 +216,16 @@ export const EmpaquesView: React.FC = () => {
                       .join(" · ")}
                   </div>
                 )}
-                {emp.calibradores && emp.calibradores.length > 0 && (
+                {emp.sistemas_calibradores && emp.sistemas_calibradores.length > 0 && (
                   <div className="text-[11px] text-slate-500 mb-2">
-                    <span className="font-semibold text-slate-700">Calibradores: </span>
-                    {emp.calibradores
-                      .map((c) => `${c.marca} - ${c.ubicacion}`)
+                    <span className="font-semibold text-slate-700">Sistemas Calibradores: </span>
+                    {emp.sistemas_calibradores
+                      .map((s) => {
+                        const brands = Array.from(
+                          new Set(s.calibradores.map((c) => c.marca))
+                        ).join(', ');
+                        return `${s.ubicacion} (${s.lineas} L · ${brands || 'sin máq.'})`;
+                      })
                       .join(" · ")}
                   </div>
                 )}

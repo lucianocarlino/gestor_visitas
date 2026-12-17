@@ -8,45 +8,116 @@ export type TipoReporte = 'sinclair' | 'sunkist';
 export type MarcaCalibrador = 'Sunkist' | 'Tomra' | 'Reemoon';
 export type ModoCalibradorSunkist = 'W' | 'P';
 
-export interface Calibrador {
+export const STANDARD_CALIBRADOR_LINES = [1, 2, 4, 6] as const;
+
+export interface CalibradorBase {
   id: string;
-  empaque_id: string;
+  sistema_calibrador_id: string;
   marca: MarcaCalibrador;
   fecha_instalacion?: string | null;
   lineas: number;
-  ubicacion: string;
+}
+
+export interface CalibradorSunkist extends CalibradorBase {
+  marca: 'Sunkist';
   tipo_maquina?: string | null;
-  L?: number | null;
   D?: number | null;
   w_o_p?: ModoCalibradorSunkist | null;
 }
+
+export interface CalibradorTomra extends CalibradorBase {
+  marca: 'Tomra';
+}
+
+export interface CalibradorReemoon extends CalibradorBase {
+  marca: 'Reemoon';
+}
+
+export type Calibrador = CalibradorSunkist | CalibradorTomra | CalibradorReemoon;
 
 export interface CalibradorInput {
   id?: string;
   marca: MarcaCalibrador;
   fecha_instalacion?: string | null;
   lineas: number;
-  ubicacion: string;
   tipo_maquina?: string | null;
-  L?: number | null;
   D?: number | null;
   w_o_p?: ModoCalibradorSunkist | null;
 }
 
 export interface CalibradorCreateRequest extends CalibradorInput {
-  empaque_id: string;
+  sistema_calibrador_id: string;
 }
 
 export interface CalibradorUpdateRequest {
   marca?: MarcaCalibrador;
-  empaque_id?: string;
-  fecha_instalacion?: string;
+  sistema_calibrador_id?: string;
+  fecha_instalacion?: string | null;
   lineas?: number;
-  ubicacion?: string;
   tipo_maquina?: string | null;
-  L?: number | null;
   D?: number | null;
   w_o_p?: ModoCalibradorSunkist | null;
+}
+
+export interface SistemaCalibrador {
+  id: string;
+  empaque_id: string;
+  ubicacion: string;
+  lineas: number;
+  calibradores: Calibrador[];
+}
+
+export interface SistemaCalibradorInput {
+  id?: string;
+  ubicacion: string;
+  calibradores: CalibradorInput[];
+}
+
+export interface SistemaCalibradorCreateRequest extends SistemaCalibradorInput {
+  empaque_id: string;
+}
+
+export interface SistemaCalibradorUpdateRequest {
+  empaque_id?: string;
+  ubicacion?: string;
+  calibradores?: CalibradorInput[];
+}
+
+export interface SunkistSistemaSummary {
+  L: number;
+  D: number | null;
+  w_o_p: ModoCalibradorSunkist | null;
+  tipo_maquina: string;
+  sunkistCount: number;
+  sunkistBreakdown: string;
+}
+
+export function summarizeSunkistSistema(sistema: SistemaCalibrador): SunkistSistemaSummary {
+  const sunkistCals = sistema.calibradores.filter(
+    (c): c is CalibradorSunkist => c.marca === 'Sunkist'
+  );
+  const totalL = sunkistCals.reduce((sum, c) => sum + (Number(c.lineas) || 0), 0);
+  const sharedD = sunkistCals.find((c) => c.D != null)?.D ?? null;
+  const sharedWoP = sunkistCals.find((c) => c.w_o_p != null)?.w_o_p ?? null;
+  const uniqueTipos = Array.from(
+    new Set(
+      sunkistCals
+        .map((c) => (c.tipo_maquina || '').trim())
+        .filter((t) => t.length > 0)
+    )
+  );
+  const breakdown =
+    sunkistCals.length > 1
+      ? `${sunkistCals.map((c) => `${c.lineas} L`).join(' + ')} = ${totalL} L`
+      : '';
+  return {
+    L: totalL,
+    D: sharedD,
+    w_o_p: sharedWoP,
+    tipo_maquina: uniqueTipos.join(' / '),
+    sunkistCount: sunkistCals.length,
+    sunkistBreakdown: breakdown,
+  };
 }
 
 export interface ItemsClienteSunkist {
@@ -105,7 +176,7 @@ export interface MuestreoFrutaSunkist {
 
 export interface ReporteSunkist {
   id: string;
-  calibrador_id?: string | null;
+  sistema_calibrador_id?: string | null;
   numero: string;
   psr: string;
   hora_llamada: string;
@@ -142,7 +213,7 @@ export interface CreateSunkistVisitDTO {
   tecnico_ids: string[];
   solicitado_por: string;
   motivo: string;
-  calibrador_id: string;
+  sistema_calibrador_id: string;
   numero?: string;
   psr: string;
   hora_llamada: string;
@@ -190,7 +261,8 @@ export interface EmpaqueReportOptionsResponse {
   tipos_reporte_disponibles: TipoReporte[];
   marcas_calibradores_disponibles: MarcaCalibrador[];
   bancos: Banco[];
-  calibradores_por_marca: Record<string, Calibrador[]>;
+  sistemas_calibradores: SistemaCalibrador[];
+  sistemas_por_marca: Record<string, SistemaCalibrador[]>;
 }
 
 export const DEFAULT_SUNKIST_TEMPLATE: SunkistChecklistTemplateResponse = {

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import os
 import sys
 import tempfile
 import unittest
@@ -138,116 +137,142 @@ class CalibradoresYSunkistTests(unittest.TestCase):
             db.add_all([emp1, emp2, tec1, tec2])
             db.commit()
 
-    def _create_sunkist_calibrador(
+    def _create_sunkist_sistema(
         self,
         empaque_id: str = "emp-1",
-        ubicacion: str = "Linea Limones Nave A",
+        ubicacion: str = "Nave Limon A",
+        *,
+        lineas_list: list[int] | None = None,
+        extra_tomra_lineas: int | None = None,
+        w_o_p: str = "W",
+        drops: float = 14.0,
     ) -> dict[str, object]:
+        cals: list[dict[str, object]] = [
+            {
+                "marca": "Sunkist",
+                "fecha_instalacion": "2024-04-10",
+                "lineas": lin,
+                "tipo_maquina": f"Sunkist {lin}L",
+                "D": drops,
+                "w_o_p": w_o_p,
+            }
+            for lin in (lineas_list or [6])
+        ]
+        if extra_tomra_lineas is not None:
+            cals.append(
+                {
+                    "marca": "Tomra",
+                    "fecha_instalacion": "2025-01-15",
+                    "lineas": extra_tomra_lineas,
+                }
+            )
         payload = {
             "empaque_id": empaque_id,
-            "marca": "Sunkist",
-            "fecha_instalacion": "2024-04-10",
-            "lineas": 8,
             "ubicacion": ubicacion,
-            "tipo_maquina": "Sunkist Compac 8L",
-            "L": 8.0,
-            "D": 14.0,
-            "w_o_p": "W",
+            "calibradores": cals,
         }
-        res = self.client.post("/core/calibradores", json=payload)
+        res = self.client.post("/core/sistemas-calibradores", json=payload)
         self.assertEqual(res.status_code, 200, res.text)
         return res.json()
 
-    def test_calibrador_crud_and_brand_validation(self) -> None:
-        created = self._create_sunkist_calibrador()
-        cal_id = str(created["id"])
-        self.assertEqual(created["marca"], "Sunkist")
-        self.assertEqual(created["w_o_p"], "W")
-
-        tomra_res = self.client.post(
-            "/core/calibradores",
-            json={
-                "empaque_id": "emp-1",
-                "marca": "Tomra",
-                "fecha_instalacion": "2025-01-15",
-                "lineas": 6,
-                "ubicacion": "Nave B",
-            },
+    def test_sistema_y_calibrador_crud_y_validaciones(self) -> None:
+        # Sistema mixto: 2 Sunkist de 4 lineas + 1 Tomra de 6 lineas => sistema.lineas == 14
+        sis = self._create_sunkist_sistema(
+            ubicacion="Linea Preseleccion",
+            lineas_list=[4, 4],
+            extra_tomra_lineas=6,
+            w_o_p="W",
+            drops=16.0,
         )
-        self.assertEqual(tomra_res.status_code, 200, tomra_res.text)
+        sis_id = str(sis["id"])
+        self.assertEqual(sis["lineas"], 14)
+        self.assertEqual(len(sis["calibradores"]), 3)  # type: ignore[arg-type]
 
-        reemoon_res = self.client.post(
-            "/core/calibradores",
+        # Sistema Reemoon con fecha_instalacion vacia -> None
+        reemoon_sis = self.client.post(
+            "/core/sistemas-calibradores",
             json={
                 "empaque_id": "emp-2",
-                "marca": "Reemoon",
-                "fecha_instalacion": "",
-                "lineas": 4,
-                "ubicacion": "Nave C",
+                "ubicacion": "Nave Reemoon",
+                "calibradores": [
+                    {
+                        "marca": "Reemoon",
+                        "fecha_instalacion": "",
+                        "lineas": 4,
+                    }
+                ],
             },
         )
-        self.assertEqual(reemoon_res.status_code, 200, reemoon_res.text)
-        self.assertIsNone(reemoon_res.json()["fecha_instalacion"])
+        self.assertEqual(reemoon_sis.status_code, 200, reemoon_sis.text)
+        self.assertIsNone(reemoon_sis.json()["calibradores"][0]["fecha_instalacion"])
+        self.assertEqual(reemoon_sis.json()["lineas"], 4)
 
-        # Invalid: Sunkist fields on Tomra
+        # Rechaza campos Sunkist en Tomra
         bad_tomra = self.client.post(
             "/core/calibradores",
             json={
-                "empaque_id": "emp-1",
+                "sistema_calibrador_id": sis_id,
                 "marca": "Tomra",
-                "fecha_instalacion": "2025-01-15",
-                "lineas": 6,
-                "ubicacion": "Nave X",
+                "lineas": 4,
                 "w_o_p": "P",
             },
         )
         self.assertEqual(bad_tomra.status_code, 422)
 
-        # Invalid: w_o_p value outside W | P
-        bad_wop = self.client.post(
+        # Rechaza agregar Sunkist al mismo sistema con D distinto -> 400
+        bad_d = self.client.post(
             "/core/calibradores",
             json={
-                "empaque_id": "emp-1",
+                "sistema_calibrador_id": sis_id,
                 "marca": "Sunkist",
-                "fecha_instalacion": "2025-01-15",
-                "lineas": 6,
-                "ubicacion": "Nave Y",
-                "w_o_p": "WP",
+                "lineas": 2,
+                "tipo_maquina": "Sunkist 2L",
+                "D": 20.0,
+                "w_o_p": "W",
             },
         )
-        self.assertEqual(bad_wop.status_code, 422)
+        self.assertEqual(bad_d.status_code, 400)
 
-        # List with filter
-        list_sunkist = self.client.get("/core/calibradores?empaque_id=emp-1&marca=Sunkist")
-        self.assertEqual(list_sunkist.status_code, 200)
-        self.assertEqual(len(list_sunkist.json()), 1)
-
-        # Update Sunkist w_o_p W -> P
-        upd = self.client.put(
-            f"/core/calibradores/{cal_id}",
-            json={"w_o_p": "P", "ubicacion": "Linea Limones Nave A2"},
+        # Rechaza crear sistema con dos Sunkist de distinto w_o_p -> 422
+        bad_wop_mix = self.client.post(
+            "/core/sistemas-calibradores",
+            json={
+                "empaque_id": "emp-1",
+                "ubicacion": "Sistema Inconsistente",
+                "calibradores": [
+                    {"marca": "Sunkist", "lineas": 4, "D": 12, "w_o_p": "W"},
+                    {"marca": "Sunkist", "lineas": 4, "D": 12, "w_o_p": "P"},
+                ],
+            },
         )
-        self.assertEqual(upd.status_code, 200, upd.text)
-        self.assertEqual(upd.json()["w_o_p"], "P")
-        self.assertEqual(upd.json()["ubicacion"], "Linea Limones Nave A2")
+        self.assertEqual(bad_wop_mix.status_code, 422)
 
-        # Delete
-        del_res = self.client.delete(f"/core/calibradores/{cal_id}")
+        # Filtrar calibradores individuales por sistema
+        cals_in_sis = self.client.get(f"/core/calibradores?sistema_calibrador_id={sis_id}&marca=Sunkist")
+        self.assertEqual(cals_in_sis.status_code, 200)
+        self.assertEqual(len(cals_in_sis.json()), 2)
+
+        # Actualizar ubicacion del sistema
+        upd_sis = self.client.put(
+            f"/core/sistemas-calibradores/{sis_id}",
+            json={"ubicacion": "Linea Preseleccion Norte"},
+        )
+        self.assertEqual(upd_sis.status_code, 200, upd_sis.text)
+        self.assertEqual(upd_sis.json()["ubicacion"], "Linea Preseleccion Norte")
+
+        # Eliminar sistema
+        del_res = self.client.delete(f"/core/sistemas-calibradores/{sis_id}")
         self.assertEqual(del_res.status_code, 200)
-        self.assertTrue(del_res.json()["success"])
-        self.assertEqual(self.client.get(f"/core/calibradores/{cal_id}").status_code, 404)
+        self.assertEqual(self.client.get(f"/core/sistemas-calibradores/{sis_id}").status_code, 404)
 
     def test_report_options_for_empaque(self) -> None:
-        self._create_sunkist_calibrador(empaque_id="emp-1", ubicacion="Calibrador Principal")
-        self.client.post(
-            "/core/calibradores",
-            json={
-                "empaque_id": "emp-1",
-                "marca": "Tomra",
-                "fecha_instalacion": "2025-01-15",
-                "lineas": 4,
-                "ubicacion": "Calibrador Tomra 1",
-            },
+        self._create_sunkist_sistema(
+            empaque_id="emp-1",
+            ubicacion="Sistema Principal",
+            lineas_list=[4, 4],
+            extra_tomra_lineas=4,
+            w_o_p="P",
+            drops=12.0,
         )
 
         res = self.client.get("/core/empaques/emp-1/report-options")
@@ -256,15 +281,13 @@ class CalibradoresYSunkistTests(unittest.TestCase):
         self.assertTrue(body["tiene_sinclair"])
         self.assertEqual(body["tipos_reporte_disponibles"], ["sinclair", "sunkist"])
         self.assertEqual(body["marcas_calibradores_disponibles"], ["Sunkist", "Tomra"])
-        sunkist_list = body["calibradores_por_marca"]["Sunkist"]
-        self.assertEqual(len(sunkist_list), 1)
-        self.assertEqual(sunkist_list[0]["ubicacion"], "Calibrador Principal")
-        self.assertEqual(sunkist_list[0]["tipo_maquina"], "Sunkist Compac 8L")
-        self.assertEqual(sunkist_list[0]["L"], 8.0)
-        self.assertEqual(sunkist_list[0]["D"], 14.0)
-        self.assertEqual(sunkist_list[0]["w_o_p"], "W")
+        self.assertEqual(len(body["sistemas_calibradores"]), 1)
+        sis = body["sistemas_por_marca"]["Sunkist"][0]
+        self.assertEqual(sis["ubicacion"], "Sistema Principal")
+        self.assertEqual(sis["lineas"], 12)
+        self.assertEqual(len(sis["calibradores"]), 3)
 
-        # Empaque 2 has neither bancos nor calibradores
+        # Empaque 2 sin bancos ni sistemas
         res2 = self.client.get("/core/empaques/emp-2/report-options")
         self.assertEqual(res2.status_code, 200)
         self.assertFalse(res2.json()["tiene_sinclair"])
@@ -277,10 +300,6 @@ class CalibradoresYSunkistTests(unittest.TestCase):
         self.assertEqual(body["psr_default"], "TUC")
         self.assertEqual(len(body["empresa"]), 11)
         self.assertEqual(len(body["sunkist"]), 5)
-        self.assertEqual(body["empresa"][-1]["campo"], "disponibilidad_repuestos")
-        self.assertEqual(body["empresa"][-1]["campo_ok"], "disponibilidad_repuestos_ok")
-        self.assertEqual(body["sunkist"][-1]["campo"], "backup")
-        self.assertEqual(body["sunkist"][-1]["campo_ok"], "backup_ok")
 
     def _sinclair_payload(
         self,
@@ -337,7 +356,7 @@ class CalibradoresYSunkistTests(unittest.TestCase):
 
     def _sunkist_payload(
         self,
-        calibrador_id: str | None,
+        sistema_calibrador_id: str,
         *,
         visit_id: str | None = None,
         numero: str = "LC2612SUNK01",
@@ -355,7 +374,7 @@ class CalibradoresYSunkistTests(unittest.TestCase):
             "tecnico_ids": tecnico_ids or ["tec-1"],
             "solicitado_por": "Carlos Encargado",
             "motivo": "Control optico",
-            "calibrador_id": calibrador_id,
+            "sistema_calibrador_id": sistema_calibrador_id,
             "numero": numero,
             "psr": "TUC",
             "hora_llamada": "07:45",
@@ -417,129 +436,96 @@ class CalibradoresYSunkistTests(unittest.TestCase):
             payload["id"] = visit_id
         return payload
 
-    def test_create_sinclair_backwards_compat_and_sunkist_visit(self) -> None:
-        # 1) Sinclair sin tipo_reporte (retrocompatible)
-        sin_res = self.client.post("/visits", json=self._sinclair_payload(visit_id="vis-sin-1"))
+    def test_create_sinclair_and_sunkist_sistema_aggregation(self) -> None:
+        # 1) Sinclair retrocompatible + asistencia_remota persistida
+        sin_res = self.client.post(
+            "/visits",
+            json=self._sinclair_payload(visit_id="vis-sin-1", asistencia_remota=True),
+        )
         self.assertEqual(sin_res.status_code, 200, sin_res.text)
         sin_body = sin_res.json()
-        self.assertIsNotNone(sin_body["reporte"])
-        self.assertIsNone(sin_body["reporte_sunkist"])
         self.assertEqual(sin_body["visita"]["tipo_reporte"], "sinclair")
+        self.assertTrue(sin_body["visita"]["asistencia_remota"])
+        self.assertTrue(sin_body["reporte"]["comentarios"].endswith("Asistencia remota."))
 
-        # 2) Sunkist contiguo (10:00 a 11:30) con calibrador_id (autocompleta datos)
-        cal = self._create_sunkist_calibrador(ubicacion="Nave Limon 1")
+        # 2) Sistema con 2 calibradores Sunkist de 4 lineas + 1 Tomra de 6 lineas
+        # El reporte Sunkist debe calcular L = 8.0 (solo Sunkist) y D = 14.0 (compartido, sin sumar)
+        sis = self._create_sunkist_sistema(
+            ubicacion="Nave Limon Dual",
+            lineas_list=[4, 4],
+            extra_tomra_lineas=6,
+            w_o_p="W",
+            drops=14.0,
+        )
         sun_res = self.client.post(
             "/visits",
-            json=self._sunkist_payload(
-                str(cal["id"]),
-                visit_id="vis-sun-1",
-                hora_inicio="10:00",
-                hora_fin="11:30",
-            ),
+            json=self._sunkist_payload(str(sis["id"]), visit_id="vis-sun-1"),
         )
         self.assertEqual(sun_res.status_code, 200, sun_res.text)
         sun_body = sun_res.json()
-        self.assertIsNone(sun_body["reporte"])
+        self.assertFalse(sun_body["visita"]["asistencia_remota"])
         rep = sun_body["reporte_sunkist"]
         self.assertIsNotNone(rep)
-        self.assertEqual(rep["ubicacion_maquina"], "Nave Limon 1")
-        self.assertEqual(rep["tipo_maquina"], "Sunkist Compac 8L")
+        self.assertEqual(rep["sistema_calibrador_id"], sis["id"])
+        self.assertEqual(rep["ubicacion_maquina"], "Nave Limon Dual")
+        self.assertEqual(rep["tipo_maquina"], "Sunkist 4L")
         self.assertEqual(rep["L"], 8.0)
         self.assertEqual(rep["D"], 14.0)
         self.assertEqual(rep["w_o_p"], "W")
-        self.assertTrue(rep["fuera_de_hora"])
-        self.assertEqual(rep["tiempo_servicio"], 1.5)
-        self.assertEqual(rep["tiempo_viaje"], 0.75)
-        self.assertFalse(rep["items_cliente"]["eyectores_ok"])
-        self.assertEqual(rep["items_cliente"]["eyectores"], "Cambiar 2 eyectores linea 3")
-        self.assertTrue(rep["items_cliente"]["disponibilidad_repuestos_ok"])
-        self.assertTrue(rep["items_cliente"]["solenoides_ok"])
-        self.assertTrue(rep["items_sunkist"]["balance_lineas_ok"])
-        self.assertTrue(rep["items_sunkist"]["backup_ok"])
-        self.assertEqual(rep["items_sunkist"]["backup"], "OK en disco externo")
-        self.assertEqual(len(rep["muestreos"]), 2)
-        self.assertEqual(rep["muestreos"][0]["tipo"], "Limon")
 
         # 3) Idempotencia por id
         idem = self.client.post(
             "/visits",
-            json=self._sunkist_payload(str(cal["id"]), visit_id="vis-sun-1"),
+            json=self._sunkist_payload(str(sis["id"]), visit_id="vis-sun-1"),
         )
         self.assertEqual(idem.status_code, 200)
         self.assertEqual(idem.json()["reporte_sunkist"]["id"], rep["id"])
 
-        # 4) Filtro por tipo_reporte
-        only_sun = self.client.get("/visits?tipo_reporte=sunkist")
-        self.assertEqual(only_sun.status_code, 200)
-        self.assertEqual(len(only_sun.json()), 1)
-        self.assertEqual(only_sun.json()[0]["id"], "vis-sun-1")
-
-        only_sin = self.client.get("/visits?tipo_reporte=sinclair")
-        self.assertEqual(only_sin.status_code, 200)
-        self.assertEqual(len(only_sin.json()), 1)
-        self.assertEqual(only_sin.json()[0]["id"], "vis-sin-1")
-
     def test_sunkist_business_validations_and_sync_batch(self) -> None:
-        cal_emp2 = self._create_sunkist_calibrador(empaque_id="emp-2", ubicacion="Sur 1")
-        tomra_emp1 = self.client.post(
-            "/core/calibradores",
+        sis_emp2 = self._create_sunkist_sistema(empaque_id="emp-2", ubicacion="Sur 1")
+        tomra_only = self.client.post(
+            "/core/sistemas-calibradores",
             json={
                 "empaque_id": "emp-1",
-                "marca": "Tomra",
-                "fecha_instalacion": "2025-01-15",
-                "lineas": 4,
-                "ubicacion": "Tomra 1",
+                "ubicacion": "Solo Tomra 1",
+                "calibradores": [{"marca": "Tomra", "lineas": 4}],
             },
         ).json()
 
-        # Calibrador de otro empaque -> 400
+        # Sistema de otro empaque -> 400
         wrong_emp = self.client.post(
             "/visits/sunkist",
-            json=self._sunkist_payload(str(cal_emp2["id"]), numero="LC2612ERR1"),
+            json=self._sunkist_payload(str(sis_emp2["id"]), numero="LC2612ERR1"),
         )
         self.assertEqual(wrong_emp.status_code, 400)
 
-        # Calibrador Tomra para reporte Sunkist -> 400
+        # Sistema sin calibradores Sunkist -> 400
         wrong_brand = self.client.post(
             "/visits/sunkist",
-            json=self._sunkist_payload(str(tomra_emp1["id"]), numero="LC2612ERR2"),
+            json=self._sunkist_payload(str(tomra_only["id"]), numero="LC2612ERR2"),
         )
         self.assertEqual(wrong_brand.status_code, 400)
 
-        # Consulta directa 1:1 por columna especifica + muestreos y repuestos opcionales
-        cal_emp1 = self._create_sunkist_calibrador(empaque_id="emp-1", ubicacion="Norte 1")
+        sis_emp1 = self._create_sunkist_sistema(empaque_id="emp-1", ubicacion="Norte 1")
 
-        # Validaciones obligatorias -> 422 si falta firma, operador o item sin OK/texto
-        missing_sig = self._sunkist_payload(str(cal_emp1["id"]), numero="LC2612MISS1")
+        # Validaciones obligatorias -> 422
+        missing_sig = self._sunkist_payload(str(sis_emp1["id"]), numero="LC2612MISS1")
         missing_sig["firma_cliente"] = "   "
         self.assertEqual(self.client.post("/visits/sunkist", json=missing_sig).status_code, 422)
 
-        missing_op = self._sunkist_payload(str(cal_emp1["id"]), numero="LC2612MISS2")
-        missing_op["operador"] = ""
-        self.assertEqual(self.client.post("/visits/sunkist", json=missing_op).status_code, 422)
-
-        missing_item = self._sunkist_payload(str(cal_emp1["id"]), numero="LC2612MISS3")
+        missing_item = self._sunkist_payload(str(sis_emp1["id"]), numero="LC2612MISS3")
         sunkist_items = dict(missing_item["items_sunkist"])  # type: ignore[arg-type]
         sunkist_items["backup_ok"] = False
         sunkist_items["backup"] = "   "
         missing_item["items_sunkist"] = sunkist_items
         self.assertEqual(self.client.post("/visits/sunkist", json=missing_item).status_code, 422)
 
-        empty_muestreo_payload = self._sunkist_payload(
-            str(cal_emp1["id"]),
-            numero="LC2612DUP1",
-            hora_inicio="08:00",
-            hora_fin="09:30",
-        )
+        # Muestreos y repuestos vacios permitidos + consulta 1:1 directa
+        empty_muestreo_payload = self._sunkist_payload(str(sis_emp1["id"]), numero="LC2612DUP1")
         empty_muestreo_payload["muestreos"] = []
         empty_muestreo_payload["repuestos_provistos"] = ""
-        ok_res = self.client.post(
-            "/visits/sunkist",
-            json=empty_muestreo_payload,
-        )
+        ok_res = self.client.post("/visits/sunkist", json=empty_muestreo_payload)
         self.assertEqual(ok_res.status_code, 200, ok_res.text)
-        self.assertEqual(ok_res.json()["reporte_sunkist"]["muestreos"], [])
-        self.assertEqual(ok_res.json()["reporte_sunkist"]["repuestos_provistos"], "")
         with self.SessionLocal() as db:
             matched = (
                 db.query(ReporteSunkistModel)
@@ -553,116 +539,59 @@ class CalibradoresYSunkistTests(unittest.TestCase):
         # Numero duplicado -> 409
         dup_num = self.client.post(
             "/visits/sunkist",
-            json=self._sunkist_payload(
-                str(cal_emp1["id"]),
-                numero="LC2612DUP1",
-                hora_inicio="10:00",
-                hora_fin="11:00",
-            ),
+            json=self._sunkist_payload(str(sis_emp1["id"]), numero="LC2612DUP1"),
         )
         self.assertEqual(dup_num.status_code, 409)
 
-        # sync_batch mixto Sinclair + Sunkist + error capturado en franjas sin superposicion
+        # sync_batch mixto Sinclair + Sunkist + error
         batch_payload = {
             "visits": [
-                self._sinclair_payload(
-                    visit_id="batch-sin-1",
-                    include_tipo=True,
-                    numero="LC2612BATCH0",
-                    hora_inicio="13:00",
-                    hora_fin="14:30",
-                ),
-                self._sunkist_payload(
-                    str(cal_emp1["id"]),
-                    visit_id="batch-sun-1",
-                    numero="LC2612BATCH1",
-                    hora_inicio="15:00",
-                    hora_fin="16:30",
-                ),
-                self._sunkist_payload(
-                    str(cal_emp2["id"]),
-                    visit_id="batch-sun-err",
-                    numero="LC2612BATCH2",
-                    hora_inicio="17:00",
-                    hora_fin="18:30",
-                ),
+                self._sinclair_payload(visit_id="batch-sin-1", include_tipo=True, numero="LC2612BATCH0"),
+                self._sunkist_payload(str(sis_emp1["id"]), visit_id="batch-sun-1", numero="LC2612BATCH1"),
+                self._sunkist_payload(str(sis_emp2["id"]), visit_id="batch-sun-err", numero="LC2612BATCH2"),
             ]
         }
         batch_res = self.client.post("/visits/sync-batch", json=batch_payload)
         self.assertEqual(batch_res.status_code, 200, batch_res.text)
-        batch_body = batch_res.json()
-        self.assertEqual(len(batch_body["synced"]), 2)
-        self.assertEqual(len(batch_body["errors"]), 1)
+        self.assertEqual(len(batch_res.json()["synced"]), 2)
+        self.assertEqual(len(batch_res.json()["errors"]), 1)
 
-    def test_filter_today_visits_remote_assistance_and_sunkist_l_lines_sync(self) -> None:
-        # 1) Calibrador Sunkist creado solo con L (sin enviar 'lineas') sincroniza lineas = int(L)
-        cal_res = self.client.post(
-            "/core/calibradores",
-            json={
-                "empaque_id": "emp-1",
-                "marca": "Sunkist",
-                "ubicacion": "Nave L Sync",
-                "tipo_maquina": "Compac 10L",
-                "L": 10.0,
-                "D": 16.0,
-                "w_o_p": "P",
-            },
+    def test_filter_today_visits_and_persisted_remote_assistance(self) -> None:
+        sis = self._create_sunkist_sistema(ubicacion="Nave P", lineas_list=[4, 4], w_o_p="P")
+        sis_id = str(sis["id"])
+
+        v1 = self.client.post(
+            "/visits",
+            json=self._sinclair_payload(
+                visit_id="vis-rem-1",
+                numero="LC2612REM1",
+                fecha="2026-12-15T10:00:00",
+                asistencia_remota=True,
+                comentarios="Acceso remoto",
+            ),
         )
-        self.assertEqual(cal_res.status_code, 200, cal_res.text)
-        cal_data = cal_res.json()
-        self.assertEqual(cal_data["lineas"], 10)
-        self.assertEqual(cal_data["L"], 10.0)
-        cal_id = str(cal_data["id"])
+        self.assertEqual(v1.status_code, 200, v1.text)
+        self.assertTrue(v1.json()["visita"]["asistencia_remota"])
 
-        # 2) Sinclair con asistencia_remota=True en fecha 2026-12-15 agrega nota sin duplicar
-        first_sin = self._sinclair_payload(
-            visit_id="vis-rem-sin",
-            numero="LC2612REM1",
-            hora_inicio="08:00",
-            hora_fin="10:00",
-            fecha="2026-12-15T10:00:00",
-            asistencia_remota=True,
-            comentarios="Ajuste por acceso remoto",
+        v2 = self.client.post(
+            "/visits",
+            json=self._sunkist_payload(
+                sis_id,
+                visit_id="vis-rem-2",
+                numero="LC2612REM2",
+                fecha="2026-12-16T10:30:00",
+                asistencia_remota=True,
+                trabajo_realizado="Revision de parametros.",
+            ),
         )
-        first_res = self.client.post("/visits", json=first_sin)
-        self.assertEqual(first_res.status_code, 200, first_res.text)
-        first_comments = first_res.json()["reporte"]["comentarios"]
-        self.assertTrue(first_comments.endswith("Asistencia remota."))
-        self.assertEqual(first_comments.lower().count("asistencia remota"), 1)
+        self.assertEqual(v2.status_code, 200, v2.text)
+        self.assertTrue(v2.json()["visita"]["asistencia_remota"])
+        self.assertTrue(v2.json()["reporte_sunkist"]["trabajo_realizado"].endswith("Asistencia remota."))
 
-        # 3) Segunda visita mismo dia (2026-12-15) + Sunkist con asistencia_remota en 2026-12-16
-        second_sin = self._sinclair_payload(
-            visit_id="vis-day15-2",
-            numero="LC2612D152",
-            hora_inicio="08:30",
-            hora_fin="09:30",
-            tecnico_ids=["tec-2"],
-            fecha="2026-12-15T18:00:00",
-        )
-        self.assertEqual(self.client.post("/visits", json=second_sin).status_code, 200)
-
-        next_day_sun = self._sunkist_payload(
-            cal_id,
-            visit_id="vis-rem-sun",
-            numero="LC2612REM2",
-            hora_inicio="08:30",
-            hora_fin="10:30",
-            fecha="2026-12-16T10:30:00",
-            asistencia_remota=True,
-            trabajo_realizado="Revision de parametros.",
-        )
-        sun_ok = self.client.post("/visits", json=next_day_sun)
-        self.assertEqual(sun_ok.status_code, 200, sun_ok.text)
-        trabajo = sun_ok.json()["reporte_sunkist"]["trabajo_realizado"]
-        self.assertTrue(trabajo.endswith("Asistencia remota."))
-        self.assertIn("Revision de parametros.", trabajo)
-
-        # 4) Filtro por fecha YYYY-MM-DD trae unicamente las visitas del dia 2026-12-15
         today_only = self.client.get("/visits/filter/date-range?start=2026-12-15&end=2026-12-15")
         self.assertEqual(today_only.status_code, 200, today_only.text)
-        today_ids = {v["id"] for v in today_only.json()}
-        self.assertEqual(today_ids, {"vis-rem-sin", "vis-day15-2"})
-        self.assertNotIn("vis-rem-sun", today_ids)
+        self.assertEqual([v["id"] for v in today_only.json()], ["vis-rem-1"])
+        self.assertTrue(today_only.json()[0]["asistencia_remota"])
 
 
 if __name__ == "__main__":

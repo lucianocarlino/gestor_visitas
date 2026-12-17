@@ -21,7 +21,6 @@ import { ApiHttpError, coreApi, visitsApi } from '../../services/apiClient';
 import { OfflineSyncManager } from '../../services/offlineSync';
 import { getConnectivityStatus } from '../../platform/connectivity';
 import {
-  Calibrador,
   CodigoMotivo,
   CodigoOrden,
   CodigoResolucion,
@@ -37,6 +36,7 @@ import {
   ItemsSunkist,
   ModoCalibradorSunkist,
   MuestreoFrutaSunkistInput,
+  SistemaCalibrador,
   SunkistChecklistTemplateResponse,
   Tecnico,
   TipoReporte,
@@ -46,6 +46,7 @@ import {
   createDefaultItemsSunkist,
   createDefaultMuestreos,
   isSunkistVisitDTO,
+  summarizeSunkistSistema,
 } from '../../types/domain';
 import { generateSinclairReportNumber } from '../../utils/pdfGenerator';
 import {
@@ -63,20 +64,25 @@ interface VisitFormProps {
 
 function buildFallbackReportOptions(empaque: Empaque | undefined): EmpaqueReportOptionsResponse | null {
   if (!empaque) return null;
-  const calibradores = empaque.calibradores ?? [];
-  const calibradoresPorMarca: Record<string, Calibrador[]> = {};
+  const sistemas = empaque.sistemas_calibradores ?? [];
+  const sistemasPorMarca: Record<string, SistemaCalibrador[]> = {};
   const marcas: EmpaqueReportOptionsResponse['marcas_calibradores_disponibles'] = [];
-  calibradores.forEach((cal) => {
-    if (!calibradoresPorMarca[cal.marca]) {
-      calibradoresPorMarca[cal.marca] = [];
-      marcas.push(cal.marca);
-    }
-    calibradoresPorMarca[cal.marca].push(cal);
+  sistemas.forEach((sis) => {
+    const seen = new Set<string>();
+    sis.calibradores.forEach((cal) => {
+      if (seen.has(cal.marca)) return;
+      seen.add(cal.marca);
+      if (!sistemasPorMarca[cal.marca]) {
+        sistemasPorMarca[cal.marca] = [];
+        marcas.push(cal.marca);
+      }
+      sistemasPorMarca[cal.marca].push(sis);
+    });
   });
   const tieneSinclair = (empaque.bancos ?? []).length > 0;
   const tipos: TipoReporte[] = [];
   if (tieneSinclair) tipos.push('sinclair');
-  if ((calibradoresPorMarca['Sunkist'] ?? []).length > 0) tipos.push('sunkist');
+  if ((sistemasPorMarca['Sunkist'] ?? []).length > 0) tipos.push('sunkist');
   return {
     empaque_id: empaque.id,
     empaque_nombre: empaque.nombre,
@@ -84,7 +90,8 @@ function buildFallbackReportOptions(empaque: Empaque | undefined): EmpaqueReport
     tipos_reporte_disponibles: tipos,
     marcas_calibradores_disponibles: marcas,
     bancos: empaque.bancos ?? [],
-    calibradores_por_marca: calibradoresPorMarca,
+    sistemas_calibradores: sistemas,
+    sistemas_por_marca: sistemasPorMarca,
   };
 }
 
@@ -153,7 +160,7 @@ export const VisitForm: React.FC<VisitFormProps> = ({ onSuccess, onCancel }) => 
   const [comentarios, setComentarios] = useState<string>('');
 
   // Sunkist-specific state
-  const [selectedCalibradorId, setSelectedCalibradorId] = useState<string>('');
+  const [selectedSistemaId, setSelectedSistemaId] = useState<string>('');
   const [tiempoViajeHs, setTiempoViajeHs] = useState<string>('');
   const [showSunkistValidation, setShowSunkistValidation] = useState<boolean>(false);
   const [ubicacionMaquina, setUbicacionMaquina] = useState<string>('');
@@ -250,9 +257,9 @@ export const VisitForm: React.FC<VisitFormProps> = ({ onSuccess, onCancel }) => 
     }
   };
 
-  const applySelectedSunkistCalibrador = (cal: Calibrador | undefined) => {
-    if (!cal) {
-      setSelectedCalibradorId('');
+  const applySelectedSunkistSistema = (sis: SistemaCalibrador | undefined) => {
+    if (!sis) {
+      setSelectedSistemaId('');
       setUbicacionMaquina('');
       setTipoMaquina('');
       setValorL('');
@@ -260,19 +267,20 @@ export const VisitForm: React.FC<VisitFormProps> = ({ onSuccess, onCancel }) => 
       setModoWoP(null);
       return;
     }
-    setSelectedCalibradorId(cal.id);
-    setUbicacionMaquina(cal.ubicacion);
-    setTipoMaquina(cal.tipo_maquina || '');
-    setValorL(cal.L != null ? String(cal.L) : '');
-    setValorD(cal.D != null ? String(cal.D) : '');
-    setModoWoP(cal.w_o_p ?? null);
+    const summary = summarizeSunkistSistema(sis);
+    setSelectedSistemaId(sis.id);
+    setUbicacionMaquina(sis.ubicacion);
+    setTipoMaquina(summary.tipo_maquina);
+    setValorL(summary.L > 0 ? String(summary.L) : '');
+    setValorD(summary.D != null ? String(summary.D) : '');
+    setModoWoP(summary.w_o_p);
   };
 
   const syncReportOptions = (opts: EmpaqueReportOptionsResponse | null) => {
     setReportOptions(opts);
     if (!opts) return;
-    const sunkistCals = opts.calibradores_por_marca['Sunkist'] ?? [];
-    applySelectedSunkistCalibrador(sunkistCals[0]);
+    const sunkistSistemas = opts.sistemas_por_marca['Sunkist'] ?? [];
+    applySelectedSunkistSistema(sunkistSistemas[0]);
     const available = opts.tipos_reporte_disponibles;
     if (available.length > 0 && !available.includes(tipoReporte)) {
       setTipoReporte(available[0]);
@@ -436,8 +444,8 @@ export const VisitForm: React.FC<VisitFormProps> = ({ onSuccess, onCancel }) => 
 
     if (tipoReporte === 'sunkist') {
       setShowSunkistValidation(true);
-      if (!selectedCalibradorId) {
-        setErrorMessage('Seleccione una máquina Sunkist del empaque.');
+      if (!selectedSistemaId) {
+        setErrorMessage('Seleccione un sistema calibrador Sunkist del empaque.');
         return;
       }
       if (!horaLlamada || !horaInicio || !horaFin) {
@@ -470,7 +478,7 @@ export const VisitForm: React.FC<VisitFormProps> = ({ onSuccess, onCancel }) => 
         tecnico_ids: selectedTecnicos,
         solicitado_por: solicitadoPor.trim(),
         motivo: motivo.trim(),
-        calibrador_id: selectedCalibradorId,
+        sistema_calibrador_id: selectedSistemaId,
         numero: reportNumber,
         psr: sunkistTemplate.psr_default || 'TUC',
         hora_llamada: horaLlamada,
@@ -624,9 +632,9 @@ export const VisitForm: React.FC<VisitFormProps> = ({ onSuccess, onCancel }) => 
     clearCanvas();
   };
 
-  const sunkistCalibradores = reportOptions?.calibradores_por_marca['Sunkist'] ?? [];
+  const sunkistSistemas = reportOptions?.sistemas_por_marca['Sunkist'] ?? [];
   const hasSinclairAvailable = reportOptions ? reportOptions.tiene_sinclair : true;
-  const hasSunkistAvailable = sunkistCalibradores.length > 0;
+  const hasSunkistAvailable = sunkistSistemas.length > 0;
   const upcomingBrands = (reportOptions?.marcas_calibradores_disponibles ?? []).filter(
     (m) => m !== 'Sunkist'
   );
@@ -761,7 +769,7 @@ export const VisitForm: React.FC<VisitFormProps> = ({ onSuccess, onCancel }) => 
               <div className="flex items-center justify-between">
                 <span className="font-bold text-xs">Reporte Calibrador Sunkist</span>
                 <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white border border-slate-200">
-                  {sunkistCalibradores.length} máquinas
+                  {sunkistSistemas.length} sistemas
                 </span>
               </div>
               <p className="text-[11px] text-slate-500 mt-1">
@@ -967,10 +975,10 @@ export const VisitForm: React.FC<VisitFormProps> = ({ onSuccess, onCancel }) => 
 
       {tipoReporte === 'sunkist' ? (
         <SunkistVisitSections
-          calibradores={sunkistCalibradores}
-          selectedCalibradorId={selectedCalibradorId}
-          onSelectCalibrador={(id) =>
-            applySelectedSunkistCalibrador(sunkistCalibradores.find((c) => c.id === id))
+          sistemas={sunkistSistemas}
+          selectedSistemaId={selectedSistemaId}
+          onSelectSistema={(id) =>
+            applySelectedSunkistSistema(sunkistSistemas.find((s) => s.id === id))
           }
           tipoMaquina={tipoMaquina}
           valorL={valorL}

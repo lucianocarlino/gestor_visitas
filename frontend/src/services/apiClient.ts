@@ -27,6 +27,9 @@ import {
   ReporteSinclair,
   ReporteSunkist,
   Servicio,
+  SistemaCalibrador,
+  SistemaCalibradorCreateRequest,
+  SistemaCalibradorUpdateRequest,
   SunkistChecklistTemplateResponse,
   Tecnico,
   TipoReporte,
@@ -183,8 +186,51 @@ export const coreApi = {
     const res = await apiFetch(`/core/empaques/${empaqueId}/report-options`);
     return handleResponse(res);
   },
-  getCalibradores: async (filters?: { empaque_id?: string; marca?: MarcaCalibrador }): Promise<Calibrador[]> => {
+  getSistemasCalibradores: async (filters?: {
+    empaque_id?: string;
+    marca?: MarcaCalibrador;
+  }): Promise<SistemaCalibrador[]> => {
     const params = new URLSearchParams();
+    if (filters?.empaque_id) params.append('empaque_id', filters.empaque_id);
+    if (filters?.marca) params.append('marca', filters.marca);
+    const query = params.toString();
+    const res = await apiFetch(`/core/sistemas-calibradores${query ? `?${query}` : ''}`);
+    return handleResponse(res);
+  },
+  createSistemaCalibrador: async (
+    data: SistemaCalibradorCreateRequest
+  ): Promise<SistemaCalibrador> => {
+    const res = await apiFetch('/core/sistemas-calibradores', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return handleResponse(res);
+  },
+  updateSistemaCalibrador: async (
+    id: string,
+    data: SistemaCalibradorUpdateRequest
+  ): Promise<SistemaCalibrador> => {
+    const res = await apiFetch(`/core/sistemas-calibradores/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    return handleResponse(res);
+  },
+  deleteSistemaCalibrador: async (id: string): Promise<{ success: boolean }> => {
+    const res = await apiFetch(`/core/sistemas-calibradores/${id}`, { method: 'DELETE' });
+    return handleResponse(res);
+  },
+  getCalibradores: async (filters?: {
+    sistema_calibrador_id?: string;
+    empaque_id?: string;
+    marca?: MarcaCalibrador;
+  }): Promise<Calibrador[]> => {
+    const params = new URLSearchParams();
+    if (filters?.sistema_calibrador_id) {
+      params.append('sistema_calibrador_id', filters.sistema_calibrador_id);
+    }
     if (filters?.empaque_id) params.append('empaque_id', filters.empaque_id);
     if (filters?.marca) params.append('marca', filters.marca);
     const query = params.toString();

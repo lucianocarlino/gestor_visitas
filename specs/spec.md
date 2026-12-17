@@ -55,12 +55,28 @@ class StatusTecnico(Enum):
 DISPONIBLE = "Disponible"
 VACACIONES = "Vacaciones"
 
+class TipoReporte(Enum):
+SINCLAIR = "sinclair"
+SUNKIST = "sunkist"
+
+class MarcaCalibrador(Enum):
+SUNKIST = "Sunkist"
+TOMRA = "Tomra"
+REEMOON = "Reemoon"
+
+class ModoCalibradorSunkist(Enum):
+W = "W"  # Washing side (Preselección)
+P = "P"  # Packing side (Empaque)
+
 class Visita:
 fecha: Date
 motivo: str
 solicitado_por: str
 id: str
-reporte: ReporteSinclair
+tipo_reporte: TipoReporte
+asistencia_remota: bool
+reporte: ReporteSinclair | None
+reporte_sunkist: ReporteSunkist | None
 vehiculo: Vehiculo
 tecnico: Tecnico[]
 empaque: Empaque
@@ -80,7 +96,7 @@ codigo_motivo: CodigoMotivo
 codigo_origen: CodigoOrigen
 codigo_tipo_servicio: CodigoTipoServicio
 estructura: ItemEstructura[]
-numero: int
+numero: str
 hora_inicio: DateTime
 hora_fin: DateTime
 fuera_de_hora: bool
@@ -90,6 +106,85 @@ nombre_cliente: str
 hora_llamada: DateTime
 produccion_etiquetada: str
 condicion_fruta: str
+
+class ItemsClienteSunkist:
+# 11 ítems 1:1 (<campo>_ok: bool + <campo>: str)
+eyectores_ok / eyectores
+solenoides_ok / solenoides
+orientadores_camaras_ok / orientadores_camaras
+orientadores_primarios_ok / orientadores_primarios
+polines_ok / polines
+cadena_conveyor_ok / cadena_conveyor
+cadena_conductora_ok / cadena_conductora
+sensor_cadena_ok / sensor_cadena
+limpiador_polines_ok / limpiador_polines
+limpieza_ok / limpieza
+disponibilidad_repuestos_ok / disponibilidad_repuestos
+
+class ItemsSunkist:
+# 5 ítems 1:1 (<campo>_ok: bool + <campo>: str)
+balance_lineas_ok / balance_lineas
+limpieza_opticas_ok / limpieza_opticas
+limpieza_computadoras_ok / limpieza_computadoras
+paneles_led_ok / paneles_led
+backup_ok / backup
+
+class MuestreoFrutaSunkist:
+orden: int
+tipo: str
+cantidad: int
+bien: int
+mal: int
+
+class ReporteSunkist:
+id: str
+visita: Visita
+sistema_calibrador: SistemaCalibrador | None
+numero: str
+psr: str
+hora_llamada: DateTime
+hora_inicio: DateTime
+hora_fin: DateTime
+fuera_de_hora: bool
+tiempo_servicio: float
+tiempo_viaje: float
+ubicacion_maquina: str
+tipo_maquina: str
+L: float | None
+D: float | None
+w_o_p: ModoCalibradorSunkist | None
+llamo: str
+operador: str
+motivo_visita: str
+trabajo_realizado: str
+repuestos_provistos: str
+items_cliente: ItemsClienteSunkist
+items_sunkist: ItemsSunkist
+muestreos: MuestreoFrutaSunkist[]
+firma_cliente: str | None
+nombre_cliente: str
+
+class Calibrador:
+id: str
+sistema_calibrador: SistemaCalibrador
+marca: MarcaCalibrador
+lineas: int
+fecha_instalacion: Date | None
+
+class CalibradorSunkist (Calibrador):
+tipo_maquina: str | None
+D: float | None
+w_o_p: ModoCalibradorSunkist | None
+
+class CalibradorTomra (Calibrador): pass
+class CalibradorReemoon (Calibrador): pass
+
+class SistemaCalibrador:
+id: str
+empaque: Empaque
+ubicacion: str
+calibradores: Calibrador[]  # 1..* (puede mezclar marcas; Sunkist comparte D y w_o_p)
+lineas: int                 # calculado = suma de lineas de sus calibradores
 
 class Banco:
 id: str
@@ -104,6 +199,7 @@ longitud: float
 servicio: bool
 distancia: float
 bancos: Banco[]
+sistemas_calibradores: SistemaCalibrador[]
 
 class Tecnico:
 nombre: str
@@ -212,6 +308,10 @@ consumibles: Consumible[]
 * RF23: The system must load all pending visits upon connecting to the backend.
 * RF24: The system must consist of a backend and a frontend, communicated by two APIs. One for loading visits, and another for the rest of the functionalities.
 * RF25: The system must save all the operations made for each user, including the user who made the operation, the operation, the date, and the time.
+* RF26: The system must allow administrators to manage packing-plant calibrator systems (`SistemaCalibrador`) composed of one or more physical calibrators (`Sunkist`, `Tomra`, `Reemoon`) with standard line counts (`1, 2, 4, 6`, etc.). Total `lineas` on `SistemaCalibrador` is derived from its calibrators. Sunkist calibrators within the same system share `D` (Drops) and `w_o_p` (`W` = Washing side / Preselección, `P` = Packing side / Empaque).
+* RF27: When creating a visit, the user selects the report type (`sinclair` or `sunkist`) according to the packing plant's machines. For Sunkist reports, the user selects a `SistemaCalibrador` by location, generating a unified report for all Sunkist machines in that system (`L` = sum of Sunkist `lineas`, `D` = shared Drops, `w_o_p` = shared mode, pre-loaded read-only). All fields and 16 checklist items (OK or pending text) plus digital signature are mandatory except `repuestos_provistos` and `muestreos`.
+* RF28: The frontend must validate in real time that assigned technicians do not have overlapping visit time intervals on the current day (fetching only today's visits via `/visits/filter/date-range` plus pending offline queue items).
+* RF29: Visits must support an `asistencia_remota` flag persisted in the database, appending `"Asistencia remota."` to the end of `comentarios` (Sinclair) or `trabajo_realizado` (Sunkist).
 
 ### 5. Non Functional Features
 

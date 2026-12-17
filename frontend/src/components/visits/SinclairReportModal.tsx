@@ -149,6 +149,11 @@ export const SinclairReportModal: React.FC<SinclairReportModalProps> = ({
             <span className="px-2.5 py-1 bg-blue-100 text-blue-800 rounded-lg font-mono text-xs font-bold">
               Reporte sinclair
             </span>
+            {visita.asistencia_remota && (
+              <span className="px-2.5 py-1 bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold">
+                Asistencia remota
+              </span>
+            )}
             {visita.estado_sincronizacion === "synced" ? (
               <span className="flex items-center gap-1 text-emerald-700 text-xs font-semibold">
                 <CheckCircle className="w-3.5 h-3.5" /> Sincronizado

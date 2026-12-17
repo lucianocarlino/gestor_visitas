@@ -160,6 +160,11 @@ export const VisitList: React.FC<VisitListProps> = ({ onNewVisitClick }) => {
                       >
                         {isSunkist ? 'Sunkist' : 'Sinclair'}
                       </span>
+                      {v.asistencia_remota && (
+                        <span className="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                          Remota
+                        </span>
+                      )}
                     </td>
                     <td className="p-3.5 text-slate-600 whitespace-nowrap">
                       {new Date(v.fecha).toLocaleDateString()}

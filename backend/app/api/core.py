@@ -28,6 +28,9 @@ from app.schemas.sunkist import (
     CalibradorCreateRequest,
     CalibradorUpdateRequest,
     MarcaCalibrador,
+    SistemaCalibrador,
+    SistemaCalibradorCreateRequest,
+    SistemaCalibradorUpdateRequest,
 )
 
 from app.schemas.domain import (
@@ -102,13 +105,76 @@ def get_empaque_report_options(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
-@core_router.get("/calibradores", response_model=list[Calibrador])
-def get_calibradores(
+@core_router.get("/sistemas-calibradores", response_model=list[SistemaCalibrador])
+def get_sistemas_calibradores(
     service: CalibradorServiceDependency,
     empaque_id: str | None = Query(default=None),
     marca: MarcaCalibrador | None = Query(default=None),
+) -> list[SistemaCalibrador]:
+    return service.list_sistemas(empaque_id=empaque_id, marca=marca)
+
+
+@core_router.get("/sistemas-calibradores/{sistema_id}", response_model=SistemaCalibrador)
+def get_sistema_calibrador_by_id(
+    sistema_id: str,
+    service: CalibradorServiceDependency,
+) -> SistemaCalibrador:
+    try:
+        return service.get_sistema_by_id(sistema_id)
+    except EntityNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@core_router.post("/sistemas-calibradores", response_model=SistemaCalibrador)
+def create_sistema_calibrador(
+    data: SistemaCalibradorCreateRequest,
+    service: CalibradorServiceDependency,
+) -> SistemaCalibrador:
+    try:
+        return service.create_sistema(data)
+    except EntityNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DomainValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@core_router.put("/sistemas-calibradores/{sistema_id}", response_model=SistemaCalibrador)
+def update_sistema_calibrador(
+    sistema_id: str,
+    data: SistemaCalibradorUpdateRequest,
+    service: CalibradorServiceDependency,
+) -> SistemaCalibrador:
+    try:
+        return service.update_sistema(sistema_id, data)
+    except EntityNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except DomainValidationError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@core_router.delete("/sistemas-calibradores/{sistema_id}", response_model=DeleteResponse)
+def delete_sistema_calibrador(
+    sistema_id: str,
+    service: CalibradorServiceDependency,
+) -> DeleteResponse:
+    try:
+        return DeleteResponse(success=service.delete_sistema(sistema_id))
+    except EntityNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@core_router.get("/calibradores", response_model=list[Calibrador])
+def get_calibradores(
+    service: CalibradorServiceDependency,
+    sistema_calibrador_id: str | None = Query(default=None),
+    empaque_id: str | None = Query(default=None),
+    marca: MarcaCalibrador | None = Query(default=None),
 ) -> list[Calibrador]:
-    return service.list_all(empaque_id=empaque_id, marca=marca)
+    return service.list_all(
+        sistema_calibrador_id=sistema_calibrador_id,
+        empaque_id=empaque_id,
+        marca=marca,
+    )
 
 
 @core_router.get("/calibradores/{calibrador_id}", response_model=Calibrador)

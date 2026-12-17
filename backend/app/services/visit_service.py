@@ -1,10 +1,10 @@
 from datetime import datetime
 
-from app.crud.calibrador_crud import CalibradorRepository
+from app.crud.calibrador_crud import SistemaCalibradorRepository
 from app.crud.empaque_crud import EmpaqueRepository
 from app.crud.visit_crud import VisitsRepository
 from app.db.config import PDF_STORAGE_DIR
-from app.models.calibrador import CalibradorModel
+from app.models.calibrador import SistemaCalibradorModel
 from app.schemas.api_contracts import (
     CreateSunkistVisitDTO,
     CreateVisitPayload,
@@ -35,11 +35,11 @@ class VisitService(DatabaseBackedService):
         self,
         visitas_repository: VisitsRepository,
         empaque_repository: EmpaqueRepository | None = None,
-        calibrador_repository: CalibradorRepository | None = None,
+        sistema_repository: SistemaCalibradorRepository | None = None,
     ):
         self.visitas_repository = visitas_repository
         self.empaque_repository = empaque_repository
-        self.calibrador_repository = calibrador_repository
+        self.sistema_repository = sistema_repository
 
     def create(self, data: CreateVisitPayload) -> CreateVisitResponse:
         if isinstance(data, CreateSunkistVisitDTO):
@@ -100,7 +100,7 @@ class VisitService(DatabaseBackedService):
             raise ConflictError(f"La visita '{data.id}' ya existe con otro tipo de reporte")
 
         self._ensure_empaque_exists(data.empaque_id)
-        calibrador = self._resolve_sunkist_calibrador(data.calibrador_id, data.empaque_id)
+        sistema = self._resolve_sunkist_sistema(data.sistema_calibrador_id, data.empaque_id)
         report_number = data.numero or f"REP{datetime.now().strftime('%y%m%d%H%M%S')}"
         if self.visitas_repository.exists_sunkist_numero(report_number):
             raise ConflictError(f"Ya existe un reporte Sunkist con numero '{report_number}'")
@@ -108,7 +108,7 @@ class VisitService(DatabaseBackedService):
         visit_model = self.visitas_repository.create_sunkist_visit_with_report(
             data,
             numero=report_number,
-            calibrador=calibrador,
+            sistema=sistema,
         )
         new_visit = visit_model.to_domain()
         return CreateVisitResponse(
@@ -123,25 +123,27 @@ class VisitService(DatabaseBackedService):
         if self.empaque_repository.get_model_by_id(empaque_id) is None:
             raise EntityNotFoundError(f"Empaque '{empaque_id}' no encontrado")
 
-    def _resolve_sunkist_calibrador(
+    def _resolve_sunkist_sistema(
         self,
-        calibrador_id: str | None,
+        sistema_calibrador_id: str | None,
         empaque_id: str,
-    ) -> CalibradorModel | None:
-        if calibrador_id is None or self.calibrador_repository is None:
+    ) -> SistemaCalibradorModel | None:
+        if sistema_calibrador_id is None or self.sistema_repository is None:
             return None
-        calibrador = self.calibrador_repository.get_by_id(calibrador_id)
-        if calibrador is None:
-            raise EntityNotFoundError(f"Calibrador '{calibrador_id}' no encontrado")
-        if calibrador.empaque_id != empaque_id:
-            raise DomainValidationError(
-                f"El calibrador '{calibrador_id}' no pertenece al empaque '{empaque_id}'"
+        sistema = self.sistema_repository.get_by_id(sistema_calibrador_id)
+        if sistema is None:
+            raise EntityNotFoundError(
+                f"Sistema calibrador '{sistema_calibrador_id}' no encontrado"
             )
-        if calibrador.marca != MarcaCalibrador.SUNKIST.value:
+        if sistema.empaque_id != empaque_id:
             raise DomainValidationError(
-                f"El calibrador '{calibrador_id}' es marca '{calibrador.marca}', no Sunkist"
+                f"El sistema calibrador '{sistema_calibrador_id}' no pertenece al empaque '{empaque_id}'"
             )
-        return calibrador
+        if not any(cal.marca == MarcaCalibrador.SUNKIST.value for cal in sistema.calibradores):
+            raise DomainValidationError(
+                f"El sistema calibrador '{sistema_calibrador_id}' no contiene calibradores marca Sunkist"
+            )
+        return sistema
 
     def sync_batch(self, visits: list[CreateVisitPayload]) -> SyncBatchResponse:
         response: list[Visita] = []

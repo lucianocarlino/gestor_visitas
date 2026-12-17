@@ -2,7 +2,7 @@ from datetime import date, datetime, time
 
 from sqlalchemy.orm import Session
 
-from app.models.calibrador import CalibradorModel
+from app.models.calibrador import SistemaCalibradorModel
 from app.models.sunkist_report import ReporteSunkistModel
 from app.models.visit import ReporteSinclairModel, VisitaModel, VisitaTecnicoModel
 from app.schemas.api_contracts import CreateSunkistVisitDTO
@@ -88,7 +88,7 @@ class VisitsRepository:
         data: CreateSunkistVisitDTO,
         *,
         numero: str,
-        calibrador: CalibradorModel | None,
+        sistema: SistemaCalibradorModel | None,
     ) -> VisitaModel:
         try:
             visit = VisitaModel.from_create_dto(data)
@@ -99,7 +99,7 @@ class VisitsRepository:
             visit.reporte_sunkist = ReporteSunkistModel.from_create_dto(
                 data,
                 numero=numero,
-                calibrador=calibrador,
+                sistema=sistema,
                 reference_date=visit.fecha.date(),
             )
             self.db.add(visit)

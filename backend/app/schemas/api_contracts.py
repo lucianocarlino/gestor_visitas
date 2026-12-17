@@ -28,14 +28,14 @@ from app.schemas.domain import (
 from app.schemas.sunkist import (
     SUNKIST_EMPRESA_TEMPLATE,
     SUNKIST_PROPIA_TEMPLATE,
-    Calibrador,
-    CalibradorInput,
     ItemsClienteSunkist,
     ItemsSunkist,
     MarcaCalibrador,
     ModoCalibradorSunkist,
     MuestreoFrutaSunkistInput,
     ReporteSunkist,
+    SistemaCalibrador,
+    SistemaCalibradorInput,
     SunkistChecklistTemplateItem,
     TipoReporte,
 )
@@ -67,7 +67,7 @@ class CreateSunkistVisitDTO(BaseModel):
     tecnico_ids: list[str] = Field(min_length=1)
     solicitado_por: str = Field(min_length=1)
     motivo: str = Field(min_length=1)
-    calibrador_id: str = Field(min_length=1)
+    sistema_calibrador_id: str = Field(min_length=1)
     numero: str | None = None
     psr: str = "TUC"
     hora_llamada: str = Field(min_length=1)
@@ -185,7 +185,7 @@ class EmpaqueUpdateRequest(BaseModel):
     servicio: bool | None = None
     distancia: float | None = None
     bancos: list[Banco] | None = None
-    calibradores: list[CalibradorInput] | None = None
+    sistemas_calibradores: list[SistemaCalibradorInput] | None = None
     ultima_visita: str | None = None
 
 
@@ -196,7 +196,8 @@ class EmpaqueReportOptionsResponse(BaseModel):
     tipos_reporte_disponibles: list[TipoReporte]
     marcas_calibradores_disponibles: list[MarcaCalibrador]
     bancos: list[Banco]
-    calibradores_por_marca: dict[str, list[Calibrador]]
+    sistemas_calibradores: list[SistemaCalibrador]
+    sistemas_por_marca: dict[str, list[SistemaCalibrador]]
 
 
 class CabezalCreateRequest(BaseModel):

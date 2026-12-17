@@ -4,7 +4,12 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, JsonValue, field_validator, model_validator
 
-from app.schemas.sunkist import Calibrador, CalibradorInput, ReporteSunkist, TipoReporte
+from app.schemas.sunkist import (
+    ReporteSunkist,
+    SistemaCalibrador,
+    SistemaCalibradorInput,
+    TipoReporte,
+)
 
 
 class Status(str, Enum):
@@ -247,7 +252,7 @@ class CreateEmpaqueDTO(BaseModel):
     bancos: list[Banco]
     cabezales: list[InitialCabezalInput] | None = None
     caseteras: list[InitialCaseteraInput] | None = None
-    calibradores: list[CalibradorInput] | None = None
+    sistemas_calibradores: list[SistemaCalibradorInput] | None = None
 
 class Empaque(BaseModel):
     id: str
@@ -258,7 +263,7 @@ class Empaque(BaseModel):
     servicio: bool
     distancia: float
     bancos: list[Banco]
-    calibradores: list[Calibrador] = Field(default_factory=list)
+    sistemas_calibradores: list[SistemaCalibrador] = Field(default_factory=list)
     ultima_visita: str | None = None
 
 
@@ -434,6 +439,7 @@ class Visita(BaseModel):
     tecnicos: list[Tecnico]
     empaque: Empaque
     tipo_reporte: TipoReporte = TipoReporte.SINCLAIR
+    asistencia_remota: bool = False
     reporte: ReporteSinclair | None = None
     reporte_sunkist: ReporteSunkist | None = None
     estado_sincronizacion: SyncStatus

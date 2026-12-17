@@ -4,22 +4,23 @@
  * 1:1 Empresa/Sunkist checklists, and optional fruit sampling rows.
  */
 
-import React from 'react';
-import { CheckSquare, ClipboardList, Cpu, Plus, Trash2 } from 'lucide-react';
+import React from "react";
+import { CheckSquare, ClipboardList, Cpu, Plus, Trash2 } from "lucide-react";
 import {
-  Calibrador,
   ItemsClienteSunkist,
   ItemsSunkist,
   ModoCalibradorSunkist,
   MuestreoFrutaSunkistInput,
+  SistemaCalibrador,
   SunkistChecklistTemplateItem,
   SunkistChecklistTemplateResponse,
-} from '../../types/domain';
+  summarizeSunkistSistema,
+} from "../../types/domain";
 
 interface SunkistVisitSectionsProps {
-  calibradores: Calibrador[];
-  selectedCalibradorId: string;
-  onSelectCalibrador: (calibradorId: string) => void;
+  sistemas: SistemaCalibrador[];
+  selectedSistemaId: string;
+  onSelectSistema: (sistemaId: string) => void;
   tipoMaquina: string;
   valorL: string;
   valorD: string;
@@ -35,11 +36,21 @@ interface SunkistVisitSectionsProps {
   repuestosProvistos: string;
   onRepuestosProvistosChange: (val: string) => void;
   itemsCliente: ItemsClienteSunkist;
-  onChangeItemCliente: (field: keyof ItemsClienteSunkist, value: boolean | string) => void;
+  onChangeItemCliente: (
+    field: keyof ItemsClienteSunkist,
+    value: boolean | string,
+  ) => void;
   itemsSunkist: ItemsSunkist;
-  onChangeItemSunkist: (field: keyof ItemsSunkist, value: boolean | string) => void;
+  onChangeItemSunkist: (
+    field: keyof ItemsSunkist,
+    value: boolean | string,
+  ) => void;
   muestreos: MuestreoFrutaSunkistInput[];
-  onChangeMuestreo: (index: number, field: keyof MuestreoFrutaSunkistInput, value: string | number) => void;
+  onChangeMuestreo: (
+    index: number,
+    field: keyof MuestreoFrutaSunkistInput,
+    value: string | number,
+  ) => void;
   onAddMuestreo: () => void;
   onRemoveMuestreo: (index: number) => void;
   template: SunkistChecklistTemplateResponse;
@@ -73,21 +84,29 @@ function ChecklistSection<T extends object>({
           {title}
         </h3>
         <p className="text-[11px] text-slate-500 mt-0.5">
-          Todos los ítems son obligatorios: marque OK o indique el trabajo pendiente.
+          Todos los ítems son obligatorios: marque OK o indique el trabajo
+          pendiente.
         </p>
       </div>
       <div className="divide-y divide-slate-100">
         {items.map((item) => {
           const isOk = Boolean(map[item.campo_ok]);
-          const obsVal = String(map[item.campo] || '');
+          const obsVal = String(map[item.campo] || "");
           const isInvalid = showValidationErrors && !isOk && !obsVal.trim();
           return (
-            <div key={item.campo} className="py-2.5 first:pt-0 last:pb-0 space-y-1.5">
+            <div
+              key={item.campo}
+              className="py-2.5 first:pt-0 last:pb-0 space-y-1.5"
+            >
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <div className="text-xs font-bold text-slate-800">{item.nombre} *</div>
+                  <div className="text-xs font-bold text-slate-800">
+                    {item.nombre} *
+                  </div>
                   {item.descripcion && (
-                    <div className="text-[11px] text-slate-500">{item.descripcion}</div>
+                    <div className="text-[11px] text-slate-500">
+                      {item.descripcion}
+                    </div>
                   )}
                 </div>
                 <button
@@ -95,10 +114,10 @@ function ChecklistSection<T extends object>({
                   onClick={() => onChange(item.campo_ok as keyof T, !isOk)}
                   className={`min-w-[58px] px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
                     isOk
-                      ? 'bg-blue-600 border-blue-600 text-white shadow-2xs'
+                      ? "bg-blue-600 border-blue-600 text-white shadow-2xs"
                       : isInvalid
-                      ? 'bg-rose-50 border-rose-400 text-rose-700 hover:bg-rose-100'
-                      : 'bg-slate-50 border-slate-300 text-slate-600 hover:bg-slate-100'
+                        ? "bg-rose-50 border-rose-400 text-rose-700 hover:bg-rose-100"
+                        : "bg-slate-50 border-slate-300 text-slate-600 hover:bg-slate-100"
                   }`}
                 >
                   OK
@@ -107,11 +126,19 @@ function ChecklistSection<T extends object>({
               <input
                 type="text"
                 value={obsVal}
-                onChange={(e) => onChange(item.campo as keyof T, e.target.value)}
-                placeholder={isOk ? `${placeholder} (opcional si está OK)` : `${placeholder} (obligatorio si no está OK) *`}
+                onChange={(e) =>
+                  onChange(item.campo as keyof T, e.target.value)
+                }
+                placeholder={
+                  isOk
+                    ? `${placeholder} (opcional si está OK)`
+                    : `${placeholder} (obligatorio si no está OK) *`
+                }
                 required={!isOk}
                 className={`w-full p-2 rounded-lg text-xs text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-none border ${
-                  isInvalid ? 'bg-rose-50/40 border-rose-400' : 'bg-slate-50 border-slate-200'
+                  isInvalid
+                    ? "bg-rose-50/40 border-rose-400"
+                    : "bg-slate-50 border-slate-200"
                 }`}
               />
             </div>
@@ -123,9 +150,9 @@ function ChecklistSection<T extends object>({
 }
 
 export const SunkistVisitSections: React.FC<SunkistVisitSectionsProps> = ({
-  calibradores,
-  selectedCalibradorId,
-  onSelectCalibrador,
+  sistemas,
+  selectedSistemaId,
+  onSelectSistema,
   tipoMaquina,
   valorL,
   valorD,
@@ -151,84 +178,119 @@ export const SunkistVisitSections: React.FC<SunkistVisitSectionsProps> = ({
   template,
   showValidationErrors = false,
 }) => {
+  const selectedSistema = sistemas.find((s) => s.id === selectedSistemaId);
+  const selectedSummary = selectedSistema
+    ? summarizeSunkistSistema(selectedSistema)
+    : null;
+  const modoLabel =
+    modoWoP === "W"
+      ? "W · Washing (Preselección)"
+      : modoWoP === "P"
+        ? "P · Packing (Empaque)"
+        : "-";
+
   return (
     <div className="space-y-6">
-      {/* 3. Calibrador Sunkist y Datos de la Visita */}
+      {/* 3. Sistema Calibrador Sunkist y Datos de la Visita */}
       <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-4">
         <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
           <Cpu className="w-4 h-4 text-blue-600" />
-          3. Calibrador Sunkist y Datos de la Visita
+          3. Calibrador Sunkist y Datos de visita
         </h3>
 
         <div className="p-3.5 bg-blue-50/50 border border-blue-200 rounded-xl space-y-3 text-xs">
           <div>
             <label className="block font-semibold text-slate-700 mb-1">
-              Máquina Sunkist (por ubicación) *
+              Ubicación *
             </label>
-            {calibradores.length === 0 ? (
+            {sistemas.length === 0 ? (
               <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-lg text-amber-800 text-xs">
-                Este empaque no tiene calibradores Sunkist registrados. Cárguelos desde Empaques para poder seleccionarlos.
+                Este empaque no tiene sistemas con calibradores Sunkist
+                registrados. Cárguelos desde Empaques para poder seleccionarlos.
               </div>
             ) : (
               <select
                 id="select-sunkist-calibrador"
-                value={selectedCalibradorId}
-                onChange={(e) => onSelectCalibrador(e.target.value)}
+                value={selectedSistemaId}
+                onChange={(e) => onSelectSistema(e.target.value)}
                 className="w-full p-2.5 bg-white border border-blue-300 rounded-lg text-slate-900 font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
                 required
               >
-                {calibradores.map((cal) => (
-                  <option key={cal.id} value={cal.id}>
-                    {cal.ubicacion} — {cal.tipo_maquina || 'Sunkist'} ({cal.lineas} líneas)
-                  </option>
-                ))}
+                {sistemas.map((sis) => {
+                  const sum = summarizeSunkistSistema(sis);
+                  const countText =
+                    sum.sunkistCount > 1
+                      ? ` (${sum.sunkistCount} máq. Sunkist)`
+                      : "";
+                  return (
+                    <option key={sis.id} value={sis.id}>
+                      {sis.ubicacion} — {sis.lineas} líneas
+                    </option>
+                  );
+                })}
               </select>
             )}
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 items-end">
+          <div className="grid grid-cols-2 sm:grid-cols-6 gap-3 items-end">
             <div className="col-span-2">
-              <label className="block font-semibold text-slate-600 mb-1">Tpo. Máq.</label>
+              <label className="block font-semibold text-slate-600 mb-1">
+                Tpo. Máq.
+              </label>
               <input
                 type="text"
-                value={tipoMaquina || '-'}
+                value={tipoMaquina || "-"}
                 readOnly
                 className="w-full p-2 bg-slate-100 border border-slate-200 rounded-lg text-slate-700 cursor-not-allowed"
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-600 mb-1">L (Lines)</label>
+              <label className="block font-semibold text-slate-600 mb-1">
+                L (Lines)
+              </label>
               <input
                 type="text"
-                value={valorL || '-'}
+                value={valorL || "-"}
                 readOnly
                 className="w-full p-2 bg-slate-100 border border-slate-200 rounded-lg text-slate-700 font-mono cursor-not-allowed"
               />
             </div>
             <div>
-              <label className="block font-semibold text-slate-600 mb-1">D (Drops)</label>
+              <label className="block font-semibold text-slate-600 mb-1">
+                D (Drops)
+              </label>
               <input
                 type="text"
-                value={valorD || '-'}
+                value={valorD || "-"}
                 readOnly
                 className="w-full p-2 bg-slate-100 border border-slate-200 rounded-lg text-slate-700 font-mono cursor-not-allowed"
               />
             </div>
-            <div>
-              <label className="block font-semibold text-slate-600 mb-1">Modo</label>
+            <div className="col-span-2">
+              <label className="block font-semibold text-slate-600 mb-1">
+                Modo
+              </label>
               <input
                 type="text"
-                value={modoWoP || '-'}
+                value={modoLabel}
                 readOnly
-                className="w-full p-2 bg-slate-100 border border-slate-200 rounded-lg text-slate-700 font-mono font-bold cursor-not-allowed"
+                className="w-full p-2 bg-slate-100 border border-slate-200 rounded-lg text-slate-700 font-bold cursor-not-allowed"
               />
             </div>
           </div>
+          {selectedSummary && selectedSummary.sunkistCount > 1 && (
+            <p className="text-[11px] text-blue-800 font-medium">
+              Reporte unificado de {selectedSummary.sunkistCount} calibradores
+              Sunkist del sistema ({selectedSummary.sunkistBreakdown}).
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Llamó *</label>
+            <label className="block font-semibold text-slate-700 mb-1">
+              Llamó *
+            </label>
             <input
               type="text"
               value={solicitadoPor}
@@ -239,7 +301,9 @@ export const SunkistVisitSections: React.FC<SunkistVisitSectionsProps> = ({
             />
           </div>
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Operador *</label>
+            <label className="block font-semibold text-slate-700 mb-1">
+              Operador *
+            </label>
             <input
               type="text"
               value={operador}
@@ -253,7 +317,9 @@ export const SunkistVisitSections: React.FC<SunkistVisitSectionsProps> = ({
 
         <div className="space-y-3 text-xs">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Motivo visita *</label>
+            <label className="block font-semibold text-slate-700 mb-1">
+              Motivo visita *
+            </label>
             <textarea
               rows={2}
               value={motivo}
@@ -264,7 +330,9 @@ export const SunkistVisitSections: React.FC<SunkistVisitSectionsProps> = ({
             />
           </div>
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Trabajo realizado *</label>
+            <label className="block font-semibold text-slate-700 mb-1">
+              Trabajo realizado *
+            </label>
             <textarea
               rows={3}
               value={trabajoRealizado}
@@ -275,7 +343,9 @@ export const SunkistVisitSections: React.FC<SunkistVisitSectionsProps> = ({
             />
           </div>
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Repuestos provistos (opcional)</label>
+            <label className="block font-semibold text-slate-700 mb-1">
+              Repuestos provistos (opcional)
+            </label>
             <textarea
               rows={2}
               value={repuestosProvistos}
@@ -325,7 +395,8 @@ export const SunkistVisitSections: React.FC<SunkistVisitSectionsProps> = ({
 
         {muestreos.length === 0 ? (
           <div className="p-4 text-center border border-dashed border-slate-200 rounded-xl bg-slate-50/70 text-xs text-slate-500">
-            Sin muestreos cargados (puede enviarse vacío o agregar filas con el botón).
+            Sin muestreos cargados (puede enviarse vacío o agregar filas con el
+            botón).
           </div>
         ) : (
           <div className="space-y-2 text-xs">
@@ -337,12 +408,17 @@ export const SunkistVisitSections: React.FC<SunkistVisitSectionsProps> = ({
               <span className="sm:col-span-1" />
             </div>
             {muestreos.map((m, idx) => (
-              <div key={idx} className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-center">
+              <div
+                key={idx}
+                className="grid grid-cols-2 sm:grid-cols-12 gap-2 items-center"
+              >
                 <input
                   type="text"
                   placeholder="Tipo (ej. Limón)"
                   value={m.tipo}
-                  onChange={(e) => onChangeMuestreo(idx, 'tipo', e.target.value)}
+                  onChange={(e) =>
+                    onChangeMuestreo(idx, "tipo", e.target.value)
+                  }
                   className="col-span-2 sm:col-span-5 p-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
                 />
                 <input
@@ -350,7 +426,9 @@ export const SunkistVisitSections: React.FC<SunkistVisitSectionsProps> = ({
                   min="0"
                   placeholder="Cant."
                   value={m.cantidad}
-                  onChange={(e) => onChangeMuestreo(idx, 'cantidad', Number(e.target.value))}
+                  onChange={(e) =>
+                    onChangeMuestreo(idx, "cantidad", Number(e.target.value))
+                  }
                   className="sm:col-span-2 p-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 font-mono"
                 />
                 <input
@@ -358,7 +436,9 @@ export const SunkistVisitSections: React.FC<SunkistVisitSectionsProps> = ({
                   min="0"
                   placeholder="Bien"
                   value={m.bien}
-                  onChange={(e) => onChangeMuestreo(idx, 'bien', Number(e.target.value))}
+                  onChange={(e) =>
+                    onChangeMuestreo(idx, "bien", Number(e.target.value))
+                  }
                   className="sm:col-span-2 p-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 font-mono"
                 />
                 <input
@@ -366,7 +446,9 @@ export const SunkistVisitSections: React.FC<SunkistVisitSectionsProps> = ({
                   min="0"
                   placeholder="Mal"
                   value={m.mal}
-                  onChange={(e) => onChangeMuestreo(idx, 'mal', Number(e.target.value))}
+                  onChange={(e) =>
+                    onChangeMuestreo(idx, "mal", Number(e.target.value))
+                  }
                   className="sm:col-span-2 p-2 bg-slate-50 border border-slate-300 rounded-lg text-slate-900 font-mono"
                 />
                 <button

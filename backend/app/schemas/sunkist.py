@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import date
 from enum import Enum
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -165,83 +167,154 @@ def build_sunkist_checklist_template() -> SunkistChecklistTemplateResponse:
 def validate_sunkist_specific_fields(
     marca: MarcaCalibrador,
     tipo_maquina: str | None,
-    L: float | None,
     D: float | None,
     w_o_p: ModoCalibradorSunkist | None,
 ) -> None:
     if marca == MarcaCalibrador.SUNKIST:
         return
-    if any(val is not None for val in (tipo_maquina, L, D, w_o_p)):
+    if any(val is not None for val in (tipo_maquina, D, w_o_p)):
         raise ValueError(
-            "Los campos tipo_maquina, L, D y w_o_p solo aplican a calibradores marca Sunkist"
+            "Los campos tipo_maquina, D y w_o_p solo aplican a calibradores marca Sunkist"
         )
+
+
+def validate_sistema_sunkist_consistency(calibradores: Sequence[object]) -> None:
+    d_values: set[float] = set()
+    wop_values: set[str] = set()
+    for cal in calibradores:
+        marca_val = getattr(cal, "marca", None)
+        if marca_val not in (MarcaCalibrador.SUNKIST, MarcaCalibrador.SUNKIST.value):
+            continue
+        d_val = getattr(cal, "D", None)
+        if d_val is not None:
+            d_values.add(float(d_val))
+        wop_val = getattr(cal, "w_o_p", None)
+        if wop_val is not None:
+            wop_values.add(wop_val.value if isinstance(wop_val, ModoCalibradorSunkist) else str(wop_val))
+    if len(d_values) > 1:
+        raise ValueError(
+            "Todos los calibradores Sunkist de un mismo sistema deben tener la misma cantidad de Drops (D)"
+        )
+    if len(wop_values) > 1:
+        raise ValueError(
+            "Todos los calibradores Sunkist de un mismo sistema deben compartir el mismo modo (W o P)"
+        )
+
+
+def _normalize_optional_date(raw: str | None) -> str | None:
+    if raw is None:
+        return None
+    cleaned = raw.strip()
+    if not cleaned:
+        return None
+    date.fromisoformat(cleaned)
+    return cleaned
 
 
 class CalibradorBase(BaseModel):
     marca: MarcaCalibrador
+    lineas: int = Field(ge=1)
     fecha_instalacion: str | None = None
-    lineas: int | None = Field(default=None, ge=1)
-    ubicacion: str = Field(min_length=1)
-    tipo_maquina: str | None = None
-    L: float | None = Field(default=None, ge=0)
-    D: float | None = Field(default=None, ge=0)
-    w_o_p: ModoCalibradorSunkist | None = None
 
     @model_validator(mode="after")
-    def validate_calibrador_fields(self) -> CalibradorBase:
-        if self.fecha_instalacion is not None:
-            cleaned = self.fecha_instalacion.strip()
-            self.fecha_instalacion = cleaned or None
-        if self.fecha_instalacion is not None:
-            date.fromisoformat(self.fecha_instalacion)
-        validate_sunkist_specific_fields(
-            self.marca, self.tipo_maquina, self.L, self.D, self.w_o_p
-        )
-        if self.marca == MarcaCalibrador.SUNKIST:
-            if self.L is not None:
-                if self.L < 1:
-                    raise ValueError("L (Lines) debe ser mayor o igual a 1")
-                self.lineas = int(round(self.L))
-            elif self.lineas is not None:
-                self.L = float(self.lineas)
-        if self.lineas is None or self.lineas < 1:
-            raise ValueError("Debe indicar la cantidad de lineas (L / Lines >= 1)")
+    def validate_fecha_instalacion(self) -> CalibradorBase:
+        self.fecha_instalacion = _normalize_optional_date(self.fecha_instalacion)
         return self
 
 
-class Calibrador(CalibradorBase):
+class CalibradorSunkist(CalibradorBase):
     id: str
-    empaque_id: str
+    sistema_calibrador_id: str
+    marca: Literal[MarcaCalibrador.SUNKIST] = MarcaCalibrador.SUNKIST
+    tipo_maquina: str | None = None
+    D: float | None = Field(default=None, ge=0)
+    w_o_p: ModoCalibradorSunkist | None = None
+
+
+class CalibradorTomra(CalibradorBase):
+    id: str
+    sistema_calibrador_id: str
+    marca: Literal[MarcaCalibrador.TOMRA] = MarcaCalibrador.TOMRA
+
+
+class CalibradorReemoon(CalibradorBase):
+    id: str
+    sistema_calibrador_id: str
+    marca: Literal[MarcaCalibrador.REEMOON] = MarcaCalibrador.REEMOON
+
+
+Calibrador = Annotated[
+    CalibradorSunkist | CalibradorTomra | CalibradorReemoon,
+    Field(discriminator="marca"),
+]
 
 
 class CalibradorInput(CalibradorBase):
     id: str | None = None
+    tipo_maquina: str | None = None
+    D: float | None = Field(default=None, ge=0)
+    w_o_p: ModoCalibradorSunkist | None = None
+
+    @model_validator(mode="after")
+    def validate_brand_fields(self) -> CalibradorInput:
+        validate_sunkist_specific_fields(self.marca, self.tipo_maquina, self.D, self.w_o_p)
+        return self
 
 
-class CalibradorCreateRequest(CalibradorBase):
-    id: str | None = None
-    empaque_id: str
+class CalibradorCreateRequest(CalibradorInput):
+    sistema_calibrador_id: str = Field(min_length=1)
 
 
 class CalibradorUpdateRequest(BaseModel):
     marca: MarcaCalibrador | None = None
-    empaque_id: str | None = None
+    sistema_calibrador_id: str | None = None
     fecha_instalacion: str | None = None
     lineas: int | None = Field(default=None, ge=1)
-    ubicacion: str | None = Field(default=None, min_length=1)
     tipo_maquina: str | None = None
-    L: float | None = Field(default=None, ge=0)
     D: float | None = Field(default=None, ge=0)
     w_o_p: ModoCalibradorSunkist | None = None
 
     @model_validator(mode="after")
     def validate_fecha_if_present(self) -> CalibradorUpdateRequest:
-        if self.fecha_instalacion is not None:
-            cleaned = self.fecha_instalacion.strip()
-            self.fecha_instalacion = cleaned or None
-        if self.fecha_instalacion is not None:
-            date.fromisoformat(self.fecha_instalacion)
+        self.fecha_instalacion = _normalize_optional_date(self.fecha_instalacion)
         return self
+
+
+class SistemaCalibradorBase(BaseModel):
+    ubicacion: str = Field(min_length=1)
+
+
+class SistemaCalibradorInput(SistemaCalibradorBase):
+    id: str | None = None
+    calibradores: list[CalibradorInput] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_calibradores_consistency(self) -> SistemaCalibradorInput:
+        validate_sistema_sunkist_consistency(self.calibradores)
+        return self
+
+
+class SistemaCalibradorCreateRequest(SistemaCalibradorInput):
+    empaque_id: str = Field(min_length=1)
+
+
+class SistemaCalibradorUpdateRequest(BaseModel):
+    empaque_id: str | None = None
+    ubicacion: str | None = Field(default=None, min_length=1)
+    calibradores: list[CalibradorInput] | None = Field(default=None, min_length=1)
+
+    @model_validator(mode="after")
+    def validate_calibradores_if_present(self) -> SistemaCalibradorUpdateRequest:
+        if self.calibradores is not None:
+            validate_sistema_sunkist_consistency(self.calibradores)
+        return self
+
+
+class SistemaCalibrador(SistemaCalibradorBase):
+    id: str
+    empaque_id: str
+    calibradores: list[Calibrador] = Field(default_factory=list)
+    lineas: int = 0
 
 
 class ItemsClienteSunkist(BaseModel):
@@ -300,7 +373,7 @@ class MuestreoFrutaSunkist(BaseModel):
 
 class ReporteSunkist(BaseModel):
     id: str
-    calibrador_id: str | None = None
+    sistema_calibrador_id: str | None = None
     numero: str
     psr: str
     hora_llamada: str

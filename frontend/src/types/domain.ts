@@ -5,10 +5,10 @@
 
 export * from './sunkist';
 import type {
-  Calibrador,
-  CalibradorInput,
   CreateSunkistVisitDTO,
   ReporteSunkist,
+  SistemaCalibrador,
+  SistemaCalibradorInput,
   TipoReporte,
 } from './sunkist';
 
@@ -209,7 +209,7 @@ export interface CreateEmpaqueDTO {
   bancos: Banco[];
   cabezales?: InitialCabezalInput[];
   caseteras?: InitialCaseteraInput[];
-  calibradores?: CalibradorInput[];
+  sistemas_calibradores?: SistemaCalibradorInput[];
 }
 
 export interface Empaque {
@@ -221,7 +221,7 @@ export interface Empaque {
   servicio: boolean;
   distancia: number;
   bancos: Banco[];
-  calibradores?: Calibrador[];
+  sistemas_calibradores?: SistemaCalibrador[];
   ultima_visita?: string;
 }
 
@@ -370,6 +370,7 @@ export interface Visita {
   tecnicos: Tecnico[];
   empaque: Empaque;
   tipo_reporte?: TipoReporte;
+  asistencia_remota?: boolean;
   reporte?: ReporteSinclair | null;
   reporte_sunkist?: ReporteSunkist | null;
   estado_sincronizacion: 'synced' | 'pending';
