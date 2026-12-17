@@ -66,6 +66,8 @@ interface ChecklistSectionProps<T extends object> {
   showValidationErrors?: boolean;
 }
 
+const NO_CONTROLADO_VALUE = "No controlado";
+
 function ChecklistSection<T extends object>({
   title,
   placeholder,
@@ -84,15 +86,36 @@ function ChecklistSection<T extends object>({
           {title}
         </h3>
         <p className="text-[11px] text-slate-500 mt-0.5">
-          Todos los ítems son obligatorios: marque OK o indique el trabajo
-          pendiente.
+          Todos los ítems son obligatorios: marque OK, No controlado o indique el
+          trabajo pendiente.
         </p>
       </div>
       <div className="divide-y divide-slate-100">
         {items.map((item) => {
           const isOk = Boolean(map[item.campo_ok]);
           const obsVal = String(map[item.campo] || "");
+          const isNoControlado =
+            !isOk &&
+            obsVal.trim().toLowerCase() === NO_CONTROLADO_VALUE.toLowerCase();
           const isInvalid = showValidationErrors && !isOk && !obsVal.trim();
+
+          const handleToggleOk = () => {
+            const nextOk = !isOk;
+            onChange(item.campo_ok as keyof T, nextOk);
+            if (nextOk && isNoControlado) {
+              onChange(item.campo as keyof T, "");
+            }
+          };
+
+          const handleToggleNoControlado = () => {
+            if (isNoControlado) {
+              onChange(item.campo as keyof T, "");
+              return;
+            }
+            onChange(item.campo_ok as keyof T, false);
+            onChange(item.campo as keyof T, NO_CONTROLADO_VALUE);
+          };
+
           return (
             <div
               key={item.campo}
@@ -109,36 +132,56 @@ function ChecklistSection<T extends object>({
                     </div>
                   )}
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onChange(item.campo_ok as keyof T, !isOk)}
-                  className={`min-w-[58px] px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
-                    isOk
-                      ? "bg-blue-600 border-blue-600 text-white shadow-2xs"
-                      : isInvalid
-                        ? "bg-rose-50 border-rose-400 text-rose-700 hover:bg-rose-100"
-                        : "bg-slate-50 border-slate-300 text-slate-600 hover:bg-slate-100"
-                  }`}
-                >
-                  OK
-                </button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleToggleOk}
+                    className={`min-w-[54px] px-3 py-1.5 rounded-lg text-xs font-bold border transition ${
+                      isOk
+                        ? "bg-blue-600 border-blue-600 text-white shadow-2xs"
+                        : isInvalid
+                          ? "bg-rose-50 border-rose-400 text-rose-700 hover:bg-rose-100"
+                          : "bg-slate-50 border-slate-300 text-slate-600 hover:bg-slate-100"
+                    }`}
+                  >
+                    OK
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleToggleNoControlado}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition ${
+                      isNoControlado
+                        ? "bg-slate-700 border-slate-700 text-white shadow-2xs"
+                        : isInvalid
+                          ? "bg-rose-50 border-rose-400 text-rose-700 hover:bg-rose-100"
+                          : "bg-slate-50 border-slate-300 text-slate-600 hover:bg-slate-100"
+                    }`}
+                  >
+                    No controlado
+                  </button>
+                </div>
               </div>
               <input
                 type="text"
                 value={obsVal}
-                onChange={(e) =>
-                  onChange(item.campo as keyof T, e.target.value)
-                }
+                readOnly={isNoControlado}
+                onChange={(e) => {
+                  if (!isNoControlado) {
+                    onChange(item.campo as keyof T, e.target.value);
+                  }
+                }}
                 placeholder={
                   isOk
                     ? `${placeholder} (opcional si está OK)`
                     : `${placeholder} (obligatorio si no está OK) *`
                 }
                 required={!isOk}
-                className={`w-full p-2 rounded-lg text-xs text-slate-900 focus:ring-2 focus:ring-blue-500 focus:outline-none border ${
-                  isInvalid
-                    ? "bg-rose-50/40 border-rose-400"
-                    : "bg-slate-50 border-slate-200"
+                className={`w-full p-2 rounded-lg text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none border ${
+                  isNoControlado
+                    ? "bg-slate-100 border-slate-200 text-slate-600 font-medium cursor-not-allowed"
+                    : isInvalid
+                      ? "bg-rose-50/40 border-rose-400 text-slate-900"
+                      : "bg-slate-50 border-slate-200 text-slate-900"
                 }`}
               />
             </div>
