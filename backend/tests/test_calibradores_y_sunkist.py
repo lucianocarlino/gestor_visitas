@@ -473,6 +473,10 @@ class CalibradoresYSunkistTests(unittest.TestCase):
         self.assertEqual(rep["D"], 14.0)
         self.assertEqual(rep["w_o_p"], "W")
 
+        sunkist_pdfs = list(Path(self.temp_dir.name).glob("Reporte_Sunkist_*.pdf"))
+        self.assertEqual(len(sunkist_pdfs), 1)
+        self.assertTrue(sunkist_pdfs[0].read_bytes().startswith(b"%PDF"))
+
         # 3) Idempotencia por id
         idem = self.client.post(
             "/visits",

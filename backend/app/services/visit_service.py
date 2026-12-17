@@ -27,6 +27,7 @@ from app.services.exceptions import (
     ServiceError,
 )
 from app.services.pdf_generator import create_visits_zip, save_visit_pdf
+from app.services.sunkist_pdf_generator import save_sunkist_visit_pdf
 
 
 class VisitService(DatabaseBackedService):
@@ -111,6 +112,16 @@ class VisitService(DatabaseBackedService):
             sistema=sistema,
         )
         new_visit = visit_model.to_domain()
+
+        try:
+            save_sunkist_visit_pdf(
+                visit=new_visit,
+                report_number=report_number,
+                output_dir=PDF_STORAGE_DIR,
+            )
+        except Exception as pdf_err:
+            print(f"Error guardando PDF Sunkist: {pdf_err}")
+
         return CreateVisitResponse(
             visita=new_visit,
             reporte=None,

@@ -24,6 +24,8 @@ services:
         - "8000:8000"
     environment:
       DATABASE_URL: postgresql://${DB_USER:-postgres}:${DB_PASSWORD:-1234}@db:5432/${DB_NAME:-gestor_visitas}
+    volumes:
+      - ./backend/storage:/app/storage
     depends_on:
       - db
     networks:

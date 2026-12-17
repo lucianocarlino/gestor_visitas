@@ -857,6 +857,8 @@ def create_visits_zip(
     output_dir: Optional[Union[Path, str]] = None,
 ) -> bytes:
     """Generates a ZIP archive containing all PDF reports and an index CSV manifest."""
+    from app.services.sunkist_pdf_generator import generate_sunkist_pdf
+
     target_dir = Path(output_dir or PDF_STORAGE_DIR)
     target_dir.mkdir(parents=True, exist_ok=True)
 
@@ -864,26 +866,35 @@ def create_visits_zip(
 
     with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zip_file:
         for v in visits:
-            report_num = v.reporte.numero if v.reporte else v.id
+            is_sunkist = v.reporte_sunkist is not None and v.reporte is None
             emp_name = v.empaque.nombre if v.empaque else "Planta"
             clean_emp = re.sub(r"[^a-zA-Z0-9_-]", "_", emp_name)[:20]
-            fecha_str = str(v.fecha).split("T")[0]
-            pdf_filename = f"Reporte_{report_num}_{clean_emp}_{fecha_str}.pdf"
+            fecha_str = str(v.fecha).split("T")[0][:10]
 
-            # Check if file exists on disk, otherwise generate on the fly
-            disk_path = target_dir / f"Reporte_Sinclair_{report_num}_{clean_emp}_{fecha_str}.pdf"
-            if disk_path.exists():
-                pdf_data = disk_path.read_bytes()
+            if is_sunkist and v.reporte_sunkist is not None:
+                report_num = v.reporte_sunkist.numero or v.id
+                pdf_filename = f"Reporte_Sunkist_{report_num}_{clean_emp}_{fecha_str}.pdf"
+                disk_path = target_dir / pdf_filename
+                if disk_path.exists():
+                    pdf_data = disk_path.read_bytes()
+                else:
+                    pdf_data = generate_sunkist_pdf(visit=v, report_number=report_num)
+                    disk_path.write_bytes(pdf_data)
             else:
-                tec_names = [t.nombre for t in v.tecnicos] if v.tecnicos else []
-                pdf_data = generate_visit_pdf(
-                    visit=v,
-                    report_number=report_num,
-                    tecnicos_names=tec_names,
-                    empaque_name=emp_name,
-                )
-                # Cache it to disk
-                disk_path.write_bytes(pdf_data)
+                report_num = v.reporte.numero if v.reporte else v.id
+                pdf_filename = f"Reporte_{report_num}_{clean_emp}_{fecha_str}.pdf"
+                disk_path = target_dir / f"Reporte_Sinclair_{report_num}_{clean_emp}_{fecha_str}.pdf"
+                if disk_path.exists():
+                    pdf_data = disk_path.read_bytes()
+                else:
+                    tec_names = [t.nombre for t in v.tecnicos] if v.tecnicos else []
+                    pdf_data = generate_visit_pdf(
+                        visit=v,
+                        report_number=report_num,
+                        tecnicos_names=tec_names,
+                        empaque_name=emp_name,
+                    )
+                    disk_path.write_bytes(pdf_data)
 
             zip_file.writestr(f"Reportes_Sinclair_PDF/{pdf_filename}", pdf_data)
 
@@ -896,11 +907,12 @@ def create_visits_zip(
             "NUMERO,FECHA,EMPAQUE,TECNICOS,HORARIO,ESTADO",
         ]
         for v in visits:
-            rep_num = v.reporte.numero if v.reporte else ""
+            active_rep = v.reporte or v.reporte_sunkist
+            rep_num = active_rep.numero if active_rep else ""
             emp = v.empaque.nombre if v.empaque else "Planta"
             tec_str = " & ".join(t.nombre for t in v.tecnicos) if v.tecnicos else ""
-            h_ini = v.reporte.hora_inicio if v.reporte else ""
-            h_fin = v.reporte.hora_fin if v.reporte else ""
+            h_ini = active_rep.hora_inicio if active_rep else ""
+            h_fin = active_rep.hora_fin if active_rep else ""
             sync_st = v.estado_sincronizacion or "synced"
             manifest_lines.append(f'{rep_num},"{v.fecha}","{emp}","{tec_str}","{format_to_24h(h_ini)}-{format_to_24h(h_fin)}","{sync_st}"')
 
