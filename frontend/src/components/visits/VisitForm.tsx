@@ -368,42 +368,70 @@ export const VisitForm: React.FC<VisitFormProps> = ({ onSuccess, onCancel }) => 
     });
   };
 
-  // Canvas drawing handlers
-  const startDrawing = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+  // Canvas drawing handlers (scaled + pointer-captured so cursor never drifts or cuts on edge exit)
+  const getCanvasPoint = (
+    canvas: HTMLCanvasElement,
+    e: React.PointerEvent<HTMLCanvasElement>
+  ): { x: number; y: number } => {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = rect.width > 0 ? canvas.width / rect.width : 1;
+    const scaleY = rect.height > 0 ? canvas.height / rect.height : 1;
+    const rawX = (e.clientX - rect.left) * scaleX;
+    const rawY = (e.clientY - rect.top) * scaleY;
+    return {
+      x: Math.max(0, Math.min(canvas.width, rawX)),
+      y: Math.max(0, Math.min(canvas.height, rawY)),
+    };
+  };
+
+  const startDrawing = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const rect = canvas.getBoundingClientRect();
-    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
-
+    e.preventDefault();
+    if (e.currentTarget.setPointerCapture) {
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if pointer capture is unsupported
+      }
+    }
+    const { x, y } = getCanvasPoint(canvas, e);
     ctx.beginPath();
-    ctx.moveTo(clientX - rect.left, clientY - rect.top);
-    ctx.lineWidth = 2;
+    ctx.moveTo(x, y);
+    ctx.lineWidth = 3.5;
     ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     ctx.strokeStyle = '#0f172a';
     setIsDrawing(true);
     setHasSignature(true);
   };
 
-  const draw = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
+  const draw = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (!isDrawing) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const rect = canvas.getBoundingClientRect();
-    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
-
-    ctx.lineTo(clientX - rect.left, clientY - rect.top);
+    e.preventDefault();
+    const { x, y } = getCanvasPoint(canvas, e);
+    ctx.lineTo(x, y);
     ctx.stroke();
   };
 
-  const stopDrawing = () => setIsDrawing(false);
+  const stopDrawing = (e?: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e && e.currentTarget.hasPointerCapture?.(e.pointerId)) {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore if already released
+      }
+    }
+    setIsDrawing(false);
+  };
 
   const clearCanvas = () => {
     const canvas = canvasRef.current;
@@ -1290,8 +1318,8 @@ export const VisitForm: React.FC<VisitFormProps> = ({ onSuccess, onCancel }) => 
           5. Firmas y Observaciones
         </h3>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs">
-          <div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 text-xs">
+          <div className="lg:col-span-5">
             <label className="block font-semibold text-slate-700 mb-1">
               Nombre del encargado *
             </label>
@@ -1313,7 +1341,7 @@ export const VisitForm: React.FC<VisitFormProps> = ({ onSuccess, onCancel }) => 
                 <textarea
                   value={comentarios}
                   onChange={(e) => setComentarios(e.target.value)}
-                  rows={3}
+                  rows={4}
                   placeholder="Detalles sobre el estado de la línea, recomendaciones al operador..."
                   className="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
                 />
@@ -1321,7 +1349,7 @@ export const VisitForm: React.FC<VisitFormProps> = ({ onSuccess, onCancel }) => 
             )}
           </div>
 
-          <div>
+          <div className="lg:col-span-7">
             <div className="flex items-center justify-between mb-1">
               <label className="font-semibold text-slate-700">
                 Firma digital del encargado {tipoReporte === 'sunkist' ? '*' : ''}
@@ -1337,16 +1365,13 @@ export const VisitForm: React.FC<VisitFormProps> = ({ onSuccess, onCancel }) => 
             <div className="border-2 border-dashed border-slate-300 rounded-xl p-1 bg-slate-50">
               <canvas
                 ref={canvasRef}
-                width={360}
-                height={140}
-                onMouseDown={startDrawing}
-                onMouseMove={draw}
-                onMouseUp={stopDrawing}
-                onMouseLeave={stopDrawing}
-                onTouchStart={startDrawing}
-                onTouchMove={draw}
-                onTouchEnd={stopDrawing}
-                className="w-full h-[140px] bg-white rounded-lg cursor-crosshair touch-none"
+                width={720}
+                height={260}
+                onPointerDown={startDrawing}
+                onPointerMove={draw}
+                onPointerUp={stopDrawing}
+                onPointerCancel={stopDrawing}
+                className="w-full h-[210px] sm:h-[230px] bg-white rounded-lg cursor-crosshair touch-none select-none"
               />
             </div>
             <p className="text-[10px] text-slate-400 mt-1 text-center">
