@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.schemas.domain import (
     AuditAction,
@@ -23,6 +23,7 @@ from app.schemas.domain import (
     UserSession,
     Vehiculo,
     Visita,
+    _normalize_vehiculo,
     append_remote_assistance_note,
 )
 from app.schemas.sunkist import (
@@ -92,6 +93,11 @@ class CreateSunkistVisitDTO(BaseModel):
     muestreos: list[MuestreoFrutaSunkistInput] = Field(default_factory=list)
     firma_cliente: str = Field(min_length=1)
     nombre_cliente: str = Field(min_length=1)
+
+    @field_validator("vehiculo", mode="before")
+    @classmethod
+    def normalize_vehiculo_field(cls, value: object) -> object:
+        return _normalize_vehiculo(value)
 
     @model_validator(mode="after")
     def validate_required_sunkist_fields(self) -> "CreateSunkistVisitDTO":

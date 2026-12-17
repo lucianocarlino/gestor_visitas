@@ -158,9 +158,24 @@ class CodigoTipoServicio(str, Enum):
 
 
 class Vehiculo(str, Enum):
-    AMAROK = "Amarok"
-    CHINO = "Chino"
+    AMAROK = "Amarok - AE 950 BZ"
+    CHINO = "Chino - AE 593 EC"
     PARTICULAR = "Particular"
+    SIN_VEHICULO = "Sin vehículo"
+
+
+def _normalize_vehiculo(value: object) -> object:
+    if isinstance(value, Vehiculo):
+        return value
+    raw = str(value or "").strip()
+    legacy_map = {
+        "Amarok": Vehiculo.AMAROK,
+        "Chino": Vehiculo.CHINO,
+        "Particular": Vehiculo.PARTICULAR,
+        "Sin vehiculo": Vehiculo.SIN_VEHICULO,
+        "Sin vehículo": Vehiculo.SIN_VEHICULO,
+    }
+    return legacy_map.get(raw, value)
 
 
 class StatusTecnico(str, Enum):
@@ -444,6 +459,11 @@ class Visita(BaseModel):
     reporte_sunkist: ReporteSunkist | None = None
     estado_sincronizacion: SyncStatus
 
+    @field_validator("vehiculo", mode="before")
+    @classmethod
+    def normalize_vehiculo_field(cls, value: object) -> object:
+        return _normalize_vehiculo(value)
+
 
 def append_remote_assistance_note(text: str, is_remote: bool) -> str:
     """Append 'Asistencia remota.' once at the end of comments/work details."""
@@ -479,6 +499,11 @@ class CreateVisitDTO(BaseModel):
     condicion_fruta: str | None = None
     id: str | None = None
     numero: str | None = None
+
+    @field_validator("vehiculo", mode="before")
+    @classmethod
+    def normalize_vehiculo_field(cls, value: object) -> object:
+        return _normalize_vehiculo(value)
 
     @field_validator("codigo_motivo", mode="before")
     @classmethod

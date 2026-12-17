@@ -167,9 +167,10 @@ export enum CodigoTipoServicio {
 }
 
 export enum Vehiculo {
-  Amarok = 'Amarok',
-  Chino = 'Chino',
+  Amarok = 'Amarok - AE 950 BZ',
+  Chino = 'Chino - AE 593 EC',
   Particular = 'Particular',
+  SinVehiculo = 'Sin vehículo',
 }
 
 export enum StatusTecnico {

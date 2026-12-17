@@ -618,6 +618,7 @@ export const VisitForm: React.FC<VisitFormProps> = ({ onSuccess, onCancel }) => 
     setComentarios('');
     setFueraDeHora(false);
     setAsistenciaRemota(false);
+    setVehiculo((prev) => (prev === Vehiculo.SinVehiculo ? Vehiculo.Amarok : prev));
     setProduccionEtiquetada('');
     setCondicionFruta('');
     setNombreCliente('');
@@ -963,7 +964,17 @@ export const VisitForm: React.FC<VisitFormProps> = ({ onSuccess, onCancel }) => 
               type="checkbox"
               id="checkbox-asistencia-remota"
               checked={asistenciaRemota}
-              onChange={(e) => setAsistenciaRemota(e.target.checked)}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setAsistenciaRemota(checked);
+                if (checked) {
+                  setVehiculo(Vehiculo.SinVehiculo);
+                } else {
+                  setVehiculo((prev) =>
+                    prev === Vehiculo.SinVehiculo ? Vehiculo.Amarok : prev
+                  );
+                }
+              }}
               className="w-4 h-4 text-blue-600 rounded"
             />
             <label htmlFor="checkbox-asistencia-remota" className="text-xs text-slate-700 font-medium">

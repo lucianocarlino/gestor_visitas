@@ -47,9 +47,10 @@ X = "Taller"
 T = "Formacion"
 
 class Vechiculo(Enum):
-Amarok = "Amarok"
-Chino = "Chino"
+Amarok = "Amarok - AE 950 BZ"
+Chino = "Chino - AE 593 EC"
 Particular = "Particular"
+SinVehiculo = "Sin vehículo"
 
 class StatusTecnico(Enum):
 DISPONIBLE = "Disponible"
